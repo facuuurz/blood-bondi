@@ -58,9 +58,25 @@ fn cam(mut g: G, p: V3, d: V3, at: u32) {
 pub fn draw(mut g: G, view: u32) -> u32 {
     place(mut g)
     let n: u32 = 0
+    if view != 0 {
+        // El chofer va primero, así nunca queda afuera. Desde la cabina no se dibuja porque la cámara va en su cabeza.
+        let q = world(g, v3(3.80, -0.62, FLOOR))
+        let at = n * 10
+        g.inst[at] = q.x
+        g.inst[at + 1] = q.y
+        g.inst[at + 2] = q.z
+        g.inst[at + 3] = g.a
+        g.inst[at + 4] = 2.0
+        g.inst[at + 5] = g.clock
+        g.inst[at + 6] = 5.0
+        g.inst[at + 7] = 1.0
+        g.inst[at + 8] = 0.0
+        g.inst[at + 9] = 0.0
+        n += 1
+    }
     for i in 0..PEOPLE {
         let p = g.people[i]
-        if p.st == NOBODY { continue }
+        if p.st == NOBODY || n >= PEOPLE { continue }
         let q = v3(p.x, p.y, 0.14)
         let rot = p.rot
         let clip: f32 = 1.0
@@ -101,22 +117,6 @@ pub fn draw(mut g: G, view: u32) -> u32 {
         g.inst[at + 7] = p.size
         g.inst[at + 8] = lx
         g.inst[at + 9] = ly
-        n += 1
-    }
-    if view != 0 && n < PEOPLE {
-        // El chofer. Desde la cabina no se dibuja porque la cámara va en su cabeza.
-        let q = world(g, v3(3.80, -0.62, FLOOR))
-        let at = n * 10
-        g.inst[at] = q.x
-        g.inst[at + 1] = q.y
-        g.inst[at + 2] = q.z
-        g.inst[at + 3] = g.a
-        g.inst[at + 4] = 2.0
-        g.inst[at + 5] = g.clock
-        g.inst[at + 6] = 5.0
-        g.inst[at + 7] = 1.0
-        g.inst[at + 8] = 0.0
-        g.inst[at + 9] = 0.0
         n += 1
     }
     for i in 0..g.count[N_LIGHTS] { g.lamp[i] = signal(g, g.lights[i].node, g.lights[i].grp) }
