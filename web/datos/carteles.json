@@ -1,0 +1,502 @@
+{
+ "atlas": "carteles.webp",
+ "ancho": 2048,
+ "alto": 1024,
+ "uv": "u0,v0,u1,v1 con v=0 abajo (three.js, flipY)",
+ "piezas": [
+  {
+   "nombre": "pizzería",
+   "tipo": "vertical",
+   "uv": [
+    0.00098,
+    0.50977,
+    0.07422,
+    0.99805
+   ],
+   "px": [
+    2,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "hotel",
+   "tipo": "vertical",
+   "uv": [
+    0.07617,
+    0.50977,
+    0.14941,
+    0.99805
+   ],
+   "px": [
+    156,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "teatro",
+   "tipo": "vertical",
+   "uv": [
+    0.15137,
+    0.50977,
+    0.22461,
+    0.99805
+   ],
+   "px": [
+    310,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "farmacia",
+   "tipo": "vertical",
+   "uv": [
+    0.22656,
+    0.50977,
+    0.2998,
+    0.99805
+   ],
+   "px": [
+    464,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "librería",
+   "tipo": "vertical",
+   "uv": [
+    0.30176,
+    0.50977,
+    0.375,
+    0.99805
+   ],
+   "px": [
+    618,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "parrilla",
+   "tipo": "vertical",
+   "uv": [
+    0.37695,
+    0.50977,
+    0.4502,
+    0.99805
+   ],
+   "px": [
+    772,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "heladería",
+   "tipo": "vertical",
+   "uv": [
+    0.45215,
+    0.50977,
+    0.52539,
+    0.99805
+   ],
+   "px": [
+    926,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "café",
+   "tipo": "vertical",
+   "uv": [
+    0.52734,
+    0.50977,
+    0.60059,
+    0.99805
+   ],
+   "px": [
+    1080,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "lotería",
+   "tipo": "vertical",
+   "uv": [
+    0.60254,
+    0.50977,
+    0.67578,
+    0.99805
+   ],
+   "px": [
+    1234,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "kiosco",
+   "tipo": "vertical",
+   "uv": [
+    0.67773,
+    0.50977,
+    0.75098,
+    0.99805
+   ],
+   "px": [
+    1388,
+    2,
+    150,
+    500
+   ],
+   "ancho_m": 0.75,
+   "alto_m": 2.5,
+   "luminoso": true
+  },
+  {
+   "nombre": "empanadas",
+   "tipo": "horizontal",
+   "uv": [
+    0.00098,
+    0.00195,
+    0.24756,
+    0.14844
+   ],
+   "px": [
+    2,
+    872,
+    505,
+    150
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 0.95,
+   "luminoso": true
+  },
+  {
+   "nombre": "parrilla la vaca culta",
+   "tipo": "horizontal",
+   "uv": [
+    0.25,
+    0.00195,
+    0.49658,
+    0.14844
+   ],
+   "px": [
+    512,
+    872,
+    505,
+    150
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 0.95,
+   "luminoso": false
+  },
+  {
+   "nombre": "ferretería el tornillo que falta",
+   "tipo": "horizontal",
+   "uv": [
+    0.49902,
+    0.00195,
+    0.74561,
+    0.14844
+   ],
+   "px": [
+    1022,
+    872,
+    505,
+    150
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 0.95,
+   "luminoso": false
+  },
+  {
+   "nombre": "verdulería la nena",
+   "tipo": "horizontal",
+   "uv": [
+    0.74805,
+    0.00195,
+    0.99463,
+    0.14844
+   ],
+   "px": [
+    1532,
+    872,
+    505,
+    150
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 0.95,
+   "luminoso": false
+  },
+  {
+   "nombre": "tintorería sol de flores",
+   "tipo": "horizontal",
+   "uv": [
+    0.71777,
+    0.32031,
+    0.96436,
+    0.47656
+   ],
+   "px": [
+    1470,
+    536,
+    505,
+    160
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 1.0,
+   "luminoso": true
+  },
+  {
+   "nombre": "almacén de doña chola",
+   "tipo": "horizontal",
+   "uv": [
+    0.71777,
+    0.1582,
+    0.96436,
+    0.31445
+   ],
+   "px": [
+    1470,
+    702,
+    505,
+    160
+   ],
+   "ancho_m": 3.2,
+   "alto_m": 1.0,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_colectivero",
+   "tipo": "afiche",
+   "uv": [
+    0.75391,
+    0.67578,
+    0.87109,
+    0.99805
+   ],
+   "px": [
+    1544,
+    2,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_loro",
+   "tipo": "afiche",
+   "uv": [
+    0.87305,
+    0.67578,
+    0.99023,
+    0.99805
+   ],
+   "px": [
+    1788,
+    2,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_tango",
+   "tipo": "afiche",
+   "uv": [
+    0.00098,
+    0.1543,
+    0.11816,
+    0.47656
+   ],
+   "px": [
+    2,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_rifa",
+   "tipo": "afiche",
+   "uv": [
+    0.12012,
+    0.1543,
+    0.2373,
+    0.47656
+   ],
+   "px": [
+    246,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_vidente",
+   "tipo": "afiche",
+   "uv": [
+    0.23926,
+    0.1543,
+    0.35645,
+    0.47656
+   ],
+   "px": [
+    490,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_balcon",
+   "tipo": "afiche",
+   "uv": [
+    0.3584,
+    0.1543,
+    0.47559,
+    0.47656
+   ],
+   "px": [
+    734,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_circo",
+   "tipo": "afiche",
+   "uv": [
+    0.47754,
+    0.1543,
+    0.59473,
+    0.47656
+   ],
+   "px": [
+    978,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "afiche_yerba",
+   "tipo": "afiche",
+   "uv": [
+    0.59668,
+    0.1543,
+    0.71387,
+    0.47656
+   ],
+   "px": [
+    1222,
+    536,
+    240,
+    330
+   ],
+   "ancho_m": 1.1,
+   "alto_m": 1.5,
+   "luminoso": false
+  },
+  {
+   "nombre": "cruz_farmacia",
+   "tipo": "cruz",
+   "uv": [
+    0.75391,
+    0.51172,
+    0.83203,
+    0.66797
+   ],
+   "px": [
+    1544,
+    340,
+    160,
+    160
+   ],
+   "ancho_m": 0.9,
+   "alto_m": 0.9,
+   "luminoso": true
+  },
+  {
+   "nombre": "abierto",
+   "tipo": "colgante",
+   "uv": [
+    0.84082,
+    0.51172,
+    0.99219,
+    0.66797
+   ],
+   "px": [
+    1722,
+    340,
+    310,
+    160
+   ],
+   "ancho_m": 0.62,
+   "alto_m": 0.32,
+   "luminoso": false
+  }
+ ]
+}

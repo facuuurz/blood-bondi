@@ -1,0 +1,393 @@
+/// El colectivo: física, choques, piloto automático y el paso del juego.
+namespace bondi
+
+fn jolt(mut g: G, much: f32) {
+    g.hud[12] += 1.0
+    g.hud[11] = much
+    g.shake = max(g.shake, min(much * 0.07, 1.0))
+    if g.mode == 1 { g.hud[4] += 1.0 }
+    anger(mut g, 3.0 + much * 0.9)
+    say(mut g, 0.0, 0.0, 0.0, 0, 1.0, false)
+}
+
+/// Empuja al colectivo con normal (nx, ny) en un punto a `arm` metros del centro.
+fn hit(mut g: G, nx: f32, ny: f32, deep: f32, arm: f32, x: f32, y: f32) {
+    g.bx += nx * deep
+    g.by += ny * deep
+    g.aw += (g.ca * ny - g.sa * nx) * arm * deep * 0.8
+    let into = -(g.vx * nx + g.vy * ny)
+    if into > 0.0 {
+        g.vx += nx * into * 1.25
+        g.vy += ny * into * 1.25
+    }
+    if into > 2.2 {
+        sparks(mut g, x, y, 1.0, 14, into * 0.5)
+        jolt(mut g, into)
+    }
+}
+
+fn walls(mut g: G) {
+    for k in 0..5u32 {
+        let arm = -4.35 + k.to_f32() * 2.175
+        let r = BUSY + 0.02
+        for ring in 0..4u32 {
+            // Mira la celda propia y las de alrededor, por si el choque queda en el borde.
+            let ex: f32 = if ring & 1 == 0 { r } else { -r }
+            let ey: f32 = if ring & 2 == 0 { r } else { -r }
+            let c = cell(g, g.bx + g.ca * arm + ex, g.by + g.sa * arm + ey)
+            if c == 999999 { continue }
+            for q in g.cell0[c]..g.cell0[c + 1] {
+                let it = g.items[q]
+                let x = g.bx + g.ca * arm
+                let y = g.by + g.sa * arm
+                if it & POST != 0 {
+                    let o = g.posts[it & 0x7fff_ffff]
+                    let dx = x - o.x
+                    let dy = y - o.y
+                    let d = hypot(dx, dy)
+                    if d < r + o.r && d > 0.01 { hit(mut g, dx / d, dy / d, r + o.r - d, arm, o.x, o.y) }
+                    continue
+                }
+                let w = g.segs[it]
+                if w.k != 0 { continue }
+                let dx = w.x2 - w.x1
+                let dy = w.y2 - w.y1
+                let l = max(dx * dx + dy * dy, 0.0001)
+                let t = clamp(((x - w.x1) * dx + (y - w.y1) * dy) / l, 0.0, 1.0)
+                let qx = w.x1 + dx * t
+                let qy = w.y1 + dy * t
+                let d = hypot(x - qx, y - qy)
+                if d < r && d > 0.001 { hit(mut g, (x - qx) / d, (y - qy) / d, r - d, arm, qx, qy) }
+            }
+        }
+    }
+    let cx = clamp(g.bx, g.dims[5], g.dims[7])
+    let cy = clamp(g.by, g.dims[6], g.dims[8])
+    if cx != g.bx || cy != g.by {
+        g.bx = cx
+        g.by = cy
+        g.vx *= 0.5
+        g.vy *= 0.5
+    }
+}
+
+fn hit_cars(mut g: G) {
+    for i in 0..CARS {
+        let c = g.cars[i]
+        let nose = halflen(c.kind)
+        if c.st == GONE || hypot(c.x - g.bx, c.y - g.by) > 8.5 + nose { continue }
+        for k in 0..5u32 {
+            let arm = -4.4 + k.to_f32() * 2.2
+            let n: u32 = if c.kind == 7 { 5 } else { 3 }
+            for e in 0..n {
+                let o = (e.to_f32() / (n - 1).to_f32() * 2.0 - 1.0) * (nose - halfwide(c.kind))
+                let px = c.x + cos(c.a) * o
+                let py = c.y + sin(c.a) * o
+                let dx = g.bx + g.ca * arm - px
+                let dy = g.by + g.sa * arm - py
+                let d = hypot(dx, dy)
+                let reach = BUSY + halfwide(c.kind)
+                if d >= reach || d < 0.01 { continue }
+                let nx = dx / d
+                let ny = dy / d
+                let deep = reach - d
+                c.x -= nx * deep
+                c.y -= ny * deep
+                let rel = -((g.vx - c.vx) * nx + (g.vy - c.vy) * ny)
+                if rel > 0.0 {
+                    c.v = 0.0
+                    if rel > 1.6 && c.st != LOOSE {
+                        c.st = LOOSE
+                        c.t = 0.0
+                    }
+                    let heavy: f32 = if c.kind == 7 { 0.7 } else { 1.2 }
+                    c.vx -= nx * rel * heavy
+                    c.vy -= ny * rel * heavy
+                    c.w += (nx * sin(c.a) - ny * cos(c.a)) * o * rel * 0.16
+                    let back: f32 = if c.kind == 7 { 0.6 } else { 0.24 }
+                    g.vx += nx * rel * back
+                    g.vy += ny * rel * back
+                    if rel > 1.6 {
+                        sparks(mut g, px + nx, py + ny, 1.0, 16, rel * 0.6)
+                        jolt(mut g, rel)
+                        if c.slot == 999999 { say(mut g, c.x, c.y, 1.9, 1, 0.0, true) }
+                    }
+                }
+            }
+        }
+        g.cars[i] = c
+    }
+}
+
+/// Piloto automático: sigue el recorrido, respeta semáforos y para donde tiene que parar.
+/// Devuelve volante, acelerador y freno.
+fn pilot(mut g: G, v: f32) -> V3 {
+    let off: f32 = track(mut g)
+    let p = trail(g, g.along + 6.5 + v * 0.5)
+    let steer = clamp(turn(atan2(p.y - g.by, p.x - g.bx) - g.a) * 2.8, -1.0, 1.0)
+    let bend: f32 = 0.0
+    for k in 1..5u32 {
+        let q = trail(g, g.along + k.to_f32() * 6.0)
+        bend = max(bend, abs(turn(q.z - g.a)))
+    }
+    let top = 11.0 - min(bend * 6.5, 7.0) - min(off, 4.0) * 0.5
+    let red = false
+    for k in 0..g.count[N_CROSS] {
+        let c = g.crosses[k]
+        let gap = c.s - g.along - BUSX - 0.8
+        if gap > -1.5 && gap < 30.0 && signal(g, c.node, c.grp) < 2 && (gap > v * v / 9.0 - 1.0) {
+            top = min(top, max(gap * 0.5, 0.0))
+            red = true
+        }
+    }
+    if g.stall < 6.0 {
+        for k in 0..CARS {
+            let c = g.cars[k]
+            if c.st == GONE { continue }
+            let dx = c.x - g.bx
+            let dy = c.y - g.by
+            let f = dx * g.ca + dy * g.sa - BUSX
+            if f < -3.0 || f > 30.0 { continue }
+            // Mide contra el recorrido, no contra la trompa, para no frenar por autos de otro carril al doblar.
+            let q = trail(g, g.along + BUSX + max(f, 0.0))
+            let tilt = abs(cos(c.a) * sin(q.z) - sin(c.a) * cos(q.z))
+            let wide = halfwide(c.kind) * (1.0 - tilt) + halflen(c.kind) * tilt
+            let deep = halflen(c.kind) * (1.0 - tilt) + halfwide(c.kind) * tilt
+            let s = abs(-(c.x - q.x) * sin(q.z) + (c.y - q.y) * cos(q.z))
+            if s < BUSY + wide + 0.25 { top = min(top, max((f - deep - 2.0) * 0.5, 0.0)) }
+        }
+    }
+    if g.served == 0 { g.stall = if abs(v) < 0.4 && !red { g.stall + DT } else if g.stall > 6.0 && g.stall < 11.0 { g.stall + DT } else { 0.0 } }
+    if g.stall > 6.0 { top = min(top, 1.4) }
+    if g.next < g.count[N_HALTS] {
+        let gap = g.halts[g.next].s - g.along - 1.0
+        if gap > -9.0 && gap < 34.0 { top = min(top, max(gap * 0.42, 0.0)) }
+        if g.served == 1 { top = 0.0 }
+    }
+    let gas: f32 = if v < top - 0.2 { clamp((top - v) * 0.6, 0.2, 0.85) } else { 0.0 }
+    let brake: f32 = if v > top + 0.4 || top < 0.15 { clamp((v - top) * 0.35, 0.15, 0.9) } else { 0.0 }
+    v3(steer, gas, brake)
+}
+
+/// Un paso de 1/60 de segundo. `keys` 2 enciende el piloto automático. `steer` va de -1 a 1, `gas` y `brake` de 0 a 1. `keys`: 1 bocina.
+@export("step")
+pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
+    g.clock += DT
+    g.talk = max(g.talk - DT, 0.0)
+    let want = steer
+    let push = gas
+    let stop = brake
+    let ox = g.vx
+    let oy = g.vy
+    let v = g.vx * g.ca + g.vy * g.sa
+    let side = -g.vx * g.sa + g.vy * g.ca
+    if g.mode == 0 || (g.mode == 1 && keys & 2 != 0) {
+        let q = pilot(mut g, v)
+        want = q.x
+        push = q.y
+        stop = q.z
+    } else if g.mode >= 2 {
+        push = 0.0
+        stop = 1.0
+    }
+    g.wheel += clamp(want - g.wheel, -DT * 3.4, DT * 3.4)
+    if stop > 0.0 && v > 0.3 {
+        v -= min(stop * 7.4 * DT, v)
+    } else if stop > 0.0 && g.mode == 1 {
+        v = max(v - stop * 2.2 * DT, -3.5)
+    }
+    let top: f32 = 17.5
+    v += push * 4.3 * (1.0 - clamp(v / top, -1.0, 1.0)) * DT
+    v -= v * 0.09 * DT + clamp(v, -0.35, 0.35) * DT
+    // Dirección: radio de giro de colectivo, más duro cuanto más rápido va.
+    let lock = 0.66 / (1.0 + max(abs(v) - 5.0, 0.0) * 0.12)
+    let rate = v * sin(g.wheel * lock) / cos(g.wheel * lock) / 5.2
+    g.aw += (rate - g.aw) * 0.24
+    side *= 0.86
+    g.a = turn(g.a + g.aw * DT)
+    g.ca = cos(g.a)
+    g.sa = sin(g.a)
+    g.vx = g.ca * v - g.sa * side
+    g.vy = g.sa * v + g.ca * side
+    g.bx += g.vx * DT
+    g.by += g.vy * DT
+    g.odo += v * DT
+    walls(mut g)
+    hit_cars(mut g)
+
+    // Sacudón visto desde adentro.
+    let ax = clamp(g.vx - ox, -9.0, 9.0)
+    let ay = clamp(g.vy - oy, -9.0, 9.0)
+    let jx = ax * g.ca + ay * g.sa
+    let jy = -ax * g.sa + ay * g.ca
+    riders(mut g, jx, jy)
+    walkers(mut g)
+    traffic(mut g)
+    g.refresh -= DT
+    if g.refresh < 0.0 {
+        g.refresh = 0.7
+        look_around(mut g)
+    }
+
+    // Suspensión: cabecea al frenar y se recuesta al doblar. Al subir un cordón salta.
+    let front = kerb(g, g.bx + g.ca * 3.4, g.by + g.sa * 3.4)
+    let back = kerb(g, g.bx - g.ca * 3.0, g.by - g.sa * 3.0)
+    let up = (if front > 0.0 { 0.07 } else { 0.0 }) + (if back > 0.0 { 0.07 } else { 0.0 })
+    g.bobv += (up - g.bob) * 2.4 - g.bobv * 0.22
+    if v > 1.0 { g.bobv += (rand(mut g) - 0.5) * min(v, 14.0) * 0.0022 * (if front > 0.0 { 5.0 } else { 1.0 }) }
+    g.bob = clamp(g.bob + g.bobv * DT * 2.6, -0.08, 0.24)
+    g.pitch += (clamp(jx / DT * 0.0065, -0.075, 0.06) - g.pitch) * 0.09
+    g.roll += (clamp(jy / DT * 0.0075, -0.08, 0.08) - g.roll) * 0.07
+    g.swingv += (-jy * 0.9 - g.swing * 0.35 - g.swingv * 0.05)
+    g.swing = clamp(g.swing + g.swingv * DT * 3.0, -1.0, 1.0)
+    g.shake = max(g.shake - DT * 1.8, 0.0)
+
+    if g.mode == 0 && g.next < g.count[N_HALTS] { service(mut g) }
+    if g.mode == 1 {
+        g.left -= DT
+        service(mut g)
+        let off = track(mut g)
+        g.hud[21] = off
+        // El pasaje se calienta si lo sacudís; se calma si manejás bien.
+        let harsh = hypot(jx, jy) / DT
+        let n = g.hud[2]
+        if n > 0.0 && harsh > 5.6 { anger(mut g, (min(harsh, 16.0) - 5.6) * DT * 1.5) }
+        if g.left < 0.0 { anger(mut g, 0.8 * DT) }
+        if off > 26.0 {
+            anger(mut g, 2.0 * DT)
+            say(mut g, 0.0, 0.0, 0.0, 11, 1.0, false)
+        }
+        anger(mut g, -0.55 * DT)
+        if g.rage >= 100.0 { g.mode = 3 }
+        // Semáforo en rojo: multa al cruzar la línea.
+        while g.passed < g.count[N_CROSS] && g.along + BUSX > g.crosses[g.passed].s + 1.6 {
+            let c = g.crosses[g.passed]
+            if signal(g, c.node, c.grp) == 0 && v > 2.0 && off < 12.0 {
+                g.hud[7] += 1.0
+                g.hud[18] += 1.0
+                anger(mut g, 3.0)
+                say(mut g, 0.0, 0.0, 0.0, 8, 1.0, true)
+            }
+            g.passed += 1
+        }
+        // Charla del pasaje.
+        g.chat -= DT
+        if g.chat < 0.0 {
+            g.chat = 7.0 + rand(mut g) * 7.0
+            if n > 4.0 { say(mut g, 0.0, 0.0, 0.0, if g.left < 0.0 { 9 } else { 7 }, 1.0, false) }
+        }
+        if keys & 1 != 0 {
+            // Con la bocina, los de adelante aceleran un poco.
+            for q in 0..CARS {
+                let c = g.cars[q]
+                if c.st == DRIVING && hypot(c.x - g.bx, c.y - g.by) < 22.0 && c.sp < 13.0 { g.cars[q].sp += 0.05 }
+            }
+        }
+    } else {
+        if g.mode != 0 { g.door += clamp((if g.mode == 2 { 1.0 } else { 0.0 }) - g.door, -DT * 2.2, DT * 2.2) }
+    }
+
+    for i in 0..PARTS {
+        let p = g.parts[i]
+        if p.t <= 0.0 { continue }
+        p.t -= DT
+        p.x += p.vx * DT
+        p.y += p.vy * DT
+        p.z = max(p.z + p.vz * DT, 0.03)
+        p.vx *= 0.97
+        p.vy *= 0.97
+        if p.r < 0.2 { p.vz -= 9.0 * DT }
+        g.parts[i] = p
+    }
+    for k in 0..6u32 { g.hud[43 + k * 8] = max(g.hud[43 + k * 8] - DT, 0.0) }
+
+    let n: f32 = 0.0
+    for i in 0..PEOPLE {
+        let st = g.people[i].st
+        if st == STANDING || st == SEATED || st == LEAVING { n += 1.0 }
+    }
+    g.camx += (g.bx - g.camx) * 0.2
+    g.camy += (g.by - g.camy) * 0.2
+    g.cama += turn(g.a - g.cama) * 0.055
+    g.look += (g.wheel * 0.3 - g.look) * 0.05
+    g.hud[0] = g.mode.to_f32()
+    g.hud[1] = g.left
+    g.hud[2] = n
+    g.hud[3] = g.rage
+    g.hud[5] = v
+    g.hud[20] = abs(side)
+}
+
+/// Empieza de nuevo. `mode` 0 maneja solo para el fondo del título; 1 se juega.
+/// La página ya tiene que haber copiado el mapa y el recorrido.
+@export("init")
+pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
+    g.rng = seed | 1
+    g.mode = mode
+    g.night = night
+    for i in 0..256u32 { g.hud[i] = 0.0 }
+    for i in 0..PEOPLE { g.people[i].st = NOBODY }
+    for i in 0..CARS { g.cars[i].st = GONE }
+    for i in 0..PARTS { g.parts[i].t = 0.0 }
+    for i in 0..12000u32 { g.used[i] = 0 }
+    let p = trail(g, from)
+    g.bx = p.x
+    g.by = p.y
+    g.a = p.z
+    g.ca = cos(g.a)
+    g.sa = sin(g.a)
+    g.vx = 0.0
+    g.vy = 0.0
+    g.aw = 0.0
+    g.wheel = 0.0
+    g.pitch = 0.0
+    g.roll = 0.0
+    g.bob = 0.0
+    g.bobv = 0.0
+    g.swing = 0.0
+    g.swingv = 0.0
+    g.shake = 0.0
+    g.camx = g.bx
+    g.camy = g.by
+    g.cama = g.a
+    g.look = 0.0
+    g.door = 0.0
+    g.rage = 0.0
+    g.talk = 0.0
+    g.chat = 9.0
+    g.dwell = 0.0
+    g.stall = 0.0
+    g.along = from
+    g.served = 0
+    g.rung = 0
+    g.next = 0
+    g.passed = 0
+    let stops = g.count[N_HALTS]
+    while g.next + 1 < stops && g.halts[g.next].s < from - 5.0 { g.next += 1 }
+    while g.passed < g.count[N_CROSS] && g.crosses[g.passed].s < from { g.passed += 1 }
+    g.left = (g.halts[stops - 1].s - from) / 5.4 + (stops - g.next).to_f32() * 14.0
+    let n: u32 = if mode == 0 { 22 } else { 7 }
+    for i in 0..n {
+        let d = std.num.min(g.next + 1 + pick(mut g, std.num.max(stops - g.next - 1, 1)), stops - 1)
+        let s = free_seat(g)
+        let k = spawn(mut g, STANDING, -3.0 + i.to_f32() * 0.25, 0.0, d)
+        if s < 99 && k < PEOPLE {
+            g.people[k].st = SEATED
+            g.people[k].seat = s
+            g.people[k].x = 0.0
+        }
+    }
+    queue(mut g, g.next)
+    queue(mut g, g.next + 1)
+    look_around(mut g)
+    // Puebla la escena de entrada, sin esperar a que lleguen de lejos.
+    g.clock = -1.0
+    for i in 0..400u32 { stroller(mut g, 5.0) }
+    for i in 0..50u32 {
+        for t in 0..8u32 {
+            if g.cars[i].st == GONE { enter(mut g, i, 16.0) }
+        }
+    }
+    for i in 0..60u32 { park(mut g) }
+    g.clock = rand(mut g) * 30.0
+}

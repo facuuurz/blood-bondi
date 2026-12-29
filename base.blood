@@ -1,0 +1,336 @@
+/// BONDI. Manejás un colectivo por las calles reales de Buenos Aires.
+/// Blood hace el juego: manejo, tránsito, semáforos, pasajeros, peatones, choques y el levantado de los edificios.
+/// La página reserva una `G` en cero, copia el mapa al principio (los arreglos de `Map`, en orden), llama a `init`,
+/// después a `step` 60 veces por segundo y a `draw` una vez por cuadro. three.js dibuja con lo que queda en `G`.
+/// Todo está en metros: x va al este, y al sur y z para arriba. El origen es el Obelisco.
+namespace bondi
+
+const PI: f32 = 3.141_592_7
+const DT: f32 = 0.016_666_668
+
+const PEOPLE: u32 = 190
+const CARS: u32 = 96
+const PARTS: u32 = 160
+const NEAR: u32 = 400
+const VERTS: u32 = 260000
+const POST: u32 = 0x8000_0000
+
+// Estados de una persona.
+const NOBODY: u32 = 0
+const STANDING: u32 = 1
+const SEATED: u32 = 2
+const LEAVING: u32 = 3
+const WAITING: u32 = 4
+const BOARDING: u32 = 5
+const STROLL: u32 = 6
+
+// Estados de un vehículo.
+const GONE: u32 = 0
+const DRIVING: u32 = 1
+const LOOSE: u32 = 2
+const PARKED: u32 = 3
+
+@derive(Copy)
+pub struct V3 { x: f32, y: f32, z: f32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Node { x: f32, y: f32, sem: u32, r: f32, ph: f32 }
+
+/// Una cuadra: va del nodo `a` al `b`. `ga` y `gb` son el grupo de semáforo en cada punta.
+@repr(C)
+@derive(Copy)
+pub struct Edge { a: u32, b: u32, p0: u32, pn: u32, len: f32, w: f32, c: u32, m: u32, ga: u32, gb: u32 }
+
+/// Punto de una línea quebrada, con los metros recorridos hasta ahí.
+@repr(C)
+@derive(Copy)
+pub struct Pt { x: f32, y: f32, s: f32 }
+
+/// `k` 0 es una pared y 1 es un cordón, con la vereda a la izquierda.
+@repr(C)
+@derive(Copy)
+pub struct Seg { x1: f32, y1: f32, x2: f32, y2: f32, k: u32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Post { x: f32, y: f32, r: f32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Slot { x: f32, y: f32, a: f32, kind: u32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Light { node: u32, grp: u32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Stop { s: f32, x: f32, y: f32, a: f32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Cross { s: f32, node: u32, grp: u32 }
+
+@repr(C)
+@derive(Copy)
+pub struct House { p0: u32, pn: u32, h: f32, style: u32, seed: u32, flags: u32, r0: u32, rn: u32 }
+
+/// Vértice de una huella; `f` 1 si el lado que sale de acá da a la calle.
+@repr(C)
+@derive(Copy)
+pub struct Corner { x: f32, y: f32, f: u32 }
+
+/// Una textura de fachada: `kind` 0 planta alta, 1 planta baja, 2 medianera. `styles` es una máscara de estilos.
+@repr(C)
+@derive(Copy)
+pub struct Skin { kind: u32, styles: u32, w: f32, h: f32, floors: f32, bays: f32, tint: u32, used: u32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Vert { x: f32, y: f32, z: f32, n: u32, c: u32, u: f32, v: f32 }
+
+@repr(C)
+@derive(Copy)
+pub struct Person {
+    st: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    rot: f32
+    t: f32
+    scare: f32
+    rant: f32
+    dest: u32
+    seat: u32
+    who: u32
+    beat: f32
+    size: f32
+    curb: u32
+    s: f32
+    way: f32
+    off: f32
+}
+
+@repr(C)
+@derive(Copy)
+pub struct Car {
+    st: u32
+    kind: u32
+    x: f32
+    y: f32
+    a: f32
+    vx: f32
+    vy: f32
+    w: f32
+    v: f32
+    sp: f32
+    t: f32
+    col: u32
+    brake: f32
+    odo: f32
+    e: u32
+    dir: u32
+    lane: u32
+    s: f32
+    turning: u32
+    ne: u32
+    nd: u32
+    nl: u32
+    qx0: f32
+    qy0: f32
+    qx1: f32
+    qy1: f32
+    qx2: f32
+    qy2: f32
+    ql: f32
+    stuck: f32
+    slot: u32
+    steer: f32
+}
+
+@repr(C)
+@derive(Copy)
+pub struct Part { t: f32, life: f32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, r: f32, col: u32 }
+
+@repr(C)
+pub struct G {
+    // El mapa. La página llena estos arreglos; el orden y los tamaños están también en mapa.js.
+    dims: [f32; 32]
+    count: [u32; 32]
+    nodes: [Node; 4000]
+    edges: [Edge; 8000]
+    epts: [Pt; 60000]
+    out0: [u32; 4001]
+    outs: [u32; 16000]
+    segs: [Seg; 200000]
+    posts: [Post; 30000]
+    cell0: [u32; 120001]
+    items: [u32; 700000]
+    curb0: [u32; 6001]
+    cpts: [Pt; 120000]
+    slots: [Slot; 12000]
+    lights: [Light; 4000]
+    route: [Pt; 4000]
+    halts: [Stop; 16]
+    crosses: [Cross; 120]
+    houses: [House; 20000]
+    corners: [Corner; 220000]
+    roofs: [u32; 700000]
+    skins: [Skin; 48]
+    // Lo que lee la página.
+    hud: [f32; 256]
+    inst: [f32; 1900]
+    cars: [Car; 96]
+    parts: [Part; 160]
+    lamp: [u32; 4000]
+    v: [Vert; 260000]
+    // Lo demás es interno.
+    n: u32
+    skin: u32
+    tint: u32
+    m: [f32; 12]
+    rng: u32
+    mode: u32
+    night: u32
+    clock: f32
+    left: f32
+    bx: f32
+    by: f32
+    vx: f32
+    vy: f32
+    a: f32
+    aw: f32
+    ca: f32
+    sa: f32
+    wheel: f32
+    odo: f32
+    pitch: f32
+    roll: f32
+    bob: f32
+    bobv: f32
+    swing: f32
+    swingv: f32
+    shake: f32
+    camx: f32
+    camy: f32
+    cama: f32
+    look: f32
+    door: f32
+    dwell: f32
+    stall: f32
+    rage: f32
+    talk: f32
+    chat: f32
+    bub: u32
+    partn: u32
+    next: u32
+    served: u32
+    rung: u32
+    along: f32
+    passed: u32
+    onwalk: f32
+    refresh: f32
+    neare: u32
+    nearc: u32
+    nears: u32
+    ne: [u32; 400]
+    nc: [u32; 400]
+    ns: [u32; 400]
+    used: [u8; 12000]
+    people: [Person; 190]
+}
+
+/// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.
+const N_NODES: u32 = 0
+const N_EDGES: u32 = 1
+const N_CURBS: u32 = 9
+const N_SLOTS: u32 = 11
+const N_LIGHTS: u32 = 12
+const N_ROUTE: u32 = 13
+const N_HALTS: u32 = 14
+const N_CROSS: u32 = 15
+const N_HOUSES: u32 = 16
+const N_SKINS: u32 = 19
+
+/// Bytes que ocupa una `G`, para que la página los reserve.
+@export("size")
+pub fn size() -> u32 { std.mem.size_of<G>().to_u32() }
+
+// ── Cuentas ────────────────────────────────────────────────────────────────────────────────────
+
+fn min(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+
+fn max(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+
+fn clamp(x: f32, lo: f32, hi: f32) -> f32 { min(max(x, lo), hi) }
+
+fn abs(x: f32) -> f32 { std.f32.abs(x) }
+
+fn sqrt(x: f32) -> f32 { std.f32.sqrt(x) }
+
+fn floor(x: f32) -> f32 { std.f32.floor(x) }
+
+fn hypot(x: f32, y: f32) -> f32 { sqrt(x * x + y * y) }
+
+fn sign(x: f32) -> f32 { if x < 0.0 { -1.0 } else { 1.0 } }
+
+@inline(never)
+fn sin(x: f32) -> f32 {
+    let q = x / (PI * 2.0)
+    q -= floor(q + 0.5)
+    if q > 0.25 { q = 0.5 - q }
+    if q < -0.25 { q = -0.5 - q }
+    let z = q * PI * 2.0
+    let s = z * z
+    z * (1.0 - s * (0.166_666_67 - s * (0.008_333_333 - s * 0.000_195_152_96)))
+}
+
+fn cos(x: f32) -> f32 { sin(x + PI / 2.0) }
+
+@inline(never)
+fn atan2(y: f32, x: f32) -> f32 {
+    let p = abs(x)
+    let q = abs(y)
+    let a = min(p, q) / max(max(p, q), 0.000001)
+    let s = a * a
+    let r = a * (0.999_866 + s * (-0.330_299_5 + s * (0.180_141 + s * (-0.085_133 + s * 0.020_835_1))))
+    if q > p { r = PI / 2.0 - r }
+    if x < 0.0 { r = PI - r }
+    if y < 0.0 { -r } else { r }
+}
+
+/// Lleva un ángulo al rango de -PI a PI.
+fn turn(a: f32) -> f32 { a - floor(a / (PI * 2.0) + 0.5) * PI * 2.0 }
+
+@overflow(wrap)
+fn hash(a: i32, b: i32, k: u32) -> u32 {
+    let h = a.to_u32() * 374761393 + b.to_u32() * 668265263 + k * 2246822519
+    h = (h ^ (h >> 13)) * 1274126177
+    h = (h ^ (h >> 15)) * 2246822519
+    h ^ (h >> 16)
+}
+
+@overflow(wrap)
+fn rand(mut g: G) -> f32 {
+    let s = g.rng
+    s = s ^ (s << 13)
+    s = s ^ (s >> 17)
+    s = s ^ (s << 5)
+    g.rng = s
+    (s & 0xffffff).to_f32() / 16777216.0
+}
+
+fn pick(mut g: G, n: u32) -> u32 { (rand(mut g) * n.to_f32()).to_u32() % n }
+
+/// Mezcla dos colores 0xRRGGBB; `t` va de 0 a 1.
+fn blend(p: u32, q: u32, t: f32) -> u32 {
+    let a = (t * 256.0).to_u32()
+    let b = 256 - a
+    let r = (((p >> 16) & 255) * b + ((q >> 16) & 255) * a) >> 8
+    let s = (((p >> 8) & 255) * b + ((q >> 8) & 255) * a) >> 8
+    let u = ((p & 255) * b + (q & 255) * a) >> 8
+    (r << 16) | (s << 8) | u
+}
+

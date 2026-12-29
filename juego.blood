@@ -1,0 +1,478 @@
+/// Las reglas: manejo, recorrido, pasajeros, tránsito y puteadas.
+namespace bondi
+
+// Medidas del colectivo: mitad de largo y de ancho.
+const BUSX: f32 = 5.6
+const BUSY: f32 = 1.27
+const FLOOR: f32 = 0.82
+const FRONTDOOR: f32 = 4.55
+const BACKDOOR: f32 = -1.35
+const WHO: u32 = 10
+
+/// Posición de cada asiento: 9 a la izquierda y 6 a la derecha.
+fn seatx(k: u32) -> f32 {
+    match k {
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => -4.75 + k.to_f32() * 0.87,
+        9 | 10 | 11 => -4.75 + (k - 9).to_f32() * 0.87,
+        _ => 0.2 + (k - 12).to_f32() * 0.87,
+    }
+}
+
+fn seaty(k: u32) -> f32 { if k < 9 { -0.78 } else { 0.86 } }
+
+const SEATS: u32 = 15
+
+// ── Voces ──────────────────────────────────────────────────────────────────────────────────────
+
+/// Un globo de texto. La página tiene las frases de cada `kind`; `inside` 1 es alguien del pasaje.
+fn say(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool) {
+    if g.mode != 1 { return }
+    if g.talk > 0.0 && !force { return }
+    g.talk = 1.3
+    let k = 40 + g.bub * 8
+    g.bub = (g.bub + 1) % 6
+    g.hud[k] = x
+    g.hud[k + 1] = y
+    g.hud[k + 2] = z
+    g.hud[k + 3] = 2.6
+    g.hud[k + 4] = kind.to_f32()
+    g.hud[k + 5] = floor(rand(mut g) * 1000.0)
+    g.hud[k + 6] = inside
+    g.hud[k + 7] += 1.0
+    // 1 y 2 son puteadas de la calle, 0 y 6 del pasaje.
+    if kind <= 2 || kind == 6 || kind == 10 { g.hud[6] += 1.0 }
+}
+
+fn anger(mut g: G, much: f32) {
+    if g.mode != 1 { return }
+    g.rage = clamp(g.rage + much, 0.0, 100.0)
+}
+
+fn puff(mut g: G, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, r: f32, life: f32, col: u32) {
+    let i = g.partn
+    g.partn = (i + 1) % PARTS
+    g.parts[i] = Part { t: life, life, x, y, z, vx, vy, vz, r, col }
+}
+
+fn sparks(mut g: G, x: f32, y: f32, z: f32, n: u32, power: f32) {
+    for k in 0..n {
+        let a = rand(mut g) * PI * 2.0
+        let v = (0.3 + rand(mut g)) * power
+        let col: u32 = match k % 3 {
+            0 => 0xffe08a,
+            1 => 0xffffff,
+            _ => 0xff9d4d,
+        }
+        let up = 2.0 + rand(mut g) * 4.0
+        puff(mut g, x, y, z, cos(a) * v, sin(a) * v, up, 0.05 + rand(mut g) * 0.06, 0.8, col)
+    }
+}
+
+// ── Gente ──────────────────────────────────────────────────────────────────────────────────────
+
+fn spawn(mut g: G, st: u32, x: f32, y: f32, dest: u32) -> u32 {
+    for i in 0..PEOPLE {
+        if g.people[i].st != NOBODY { continue }
+        let who = pick(mut g, WHO)
+        let beat = rand(mut g) * 6.0
+        let rot = rand(mut g) * PI * 2.0
+        let size = 0.95 + rand(mut g) * 0.08
+        g.people[i] = Person {
+            st, x, y, vx: 0.0, vy: 0.0, rot, t: 0.0, scare: 0.0, rant: 0.0, dest, seat: 99, who, beat, size,
+            curb: 999999, s: 0.0, way: 1.0, off: 1.5,
+        }
+        return i
+    }
+    999
+}
+
+/// Punto del mundo que corresponde a (x, y) adentro del colectivo.
+fn outx(g: G, x: f32, y: f32) -> f32 { g.bx + x * g.ca - y * g.sa }
+
+fn outy(g: G, x: f32, y: f32) -> f32 { g.by + x * g.sa + y * g.ca }
+
+fn free_seat(g: G) -> u32 {
+    for s in 0..SEATS {
+        let used = false
+        for i in 0..PEOPLE {
+            if g.people[i].st == SEATED && g.people[i].seat == s { used = true }
+        }
+        if !used { return s }
+    }
+    99
+}
+
+/// Arma la cola de una parada, sobre la vereda.
+fn queue(mut g: G, k: u32) {
+    let n = g.count[N_HALTS]
+    if k + 1 >= n { return }
+    let h = g.halts[k]
+    let c = cos(h.a)
+    let s = sin(h.a)
+    for q in 0..(4 + pick(mut g, 6)) {
+        let back = 3.6 - q.to_f32() * 0.72
+        let side = 0.8 + rand(mut g) * 0.7
+        let dest = k + 1 + pick(mut g, n - k - 1)
+        let _ = spawn(mut g, WAITING, h.x + c * back - s * side, h.y + s * back + c * side, dest)
+    }
+}
+
+/// Le busca vereda a alguien que quedó suelto en la calle.
+fn adopt(mut g: G, i: u32) {
+    let p = g.people[i]
+    let best: f32 = 1000000.0
+    for q in 0..g.nearc {
+        let c = g.nc[q]
+        for k in g.curb0[c]..g.curb0[c + 1] {
+            let w = g.cpts[k]
+            let d = hypot(w.x - p.x, w.y - p.y)
+            if d < best {
+                best = d
+                p.curb = c
+                p.s = w.s
+            }
+        }
+    }
+    p.off = 1.0 + rand(mut g) * 1.8
+    p.way = if rand(mut g) < 0.5 { 1.0 } else { -1.0 }
+    g.people[i] = p
+}
+
+/// Pasajeros parados: se bambolean por el pasillo. (jx, jy) es el sacudón visto desde adentro.
+fn riders(mut g: G, jx: f32, jy: f32) {
+    let press: f32 = 0.0
+    for i in 0..PEOPLE {
+        let p = g.people[i]
+        if p.st != STANDING && p.st != LEAVING && p.st != SEATED { continue }
+        p.scare = max(p.scare - DT, 0.0)
+        if p.st == SEATED {
+            // Los sentados cabecean.
+            p.vx = (p.vx - jx * 0.5 - p.x * 0.04) * 0.92
+            p.x = clamp(p.x + p.vx * DT * 3.0, -0.35, 0.6)
+            p.vy = (p.vy - jy * 0.5 - p.y * 0.04) * 0.92
+            p.y = clamp(p.y + p.vy * DT * 3.0, -0.35, 0.35)
+            if abs(jx) > 0.5 { p.scare = 0.8 }
+            g.people[i] = p
+            continue
+        }
+        p.vx = (p.vx - jx * 1.7) * 0.94
+        p.vy = (p.vy - jy * 1.5) * 0.94
+        if p.st == LEAVING && g.door > 0.7 {
+            let dx = BACKDOOR - p.x
+            p.vx += clamp(dx, -1.0, 1.0) * 0.16
+            if abs(dx) < 0.45 { p.vy += 0.2 }
+        } else if p.st == STANDING && p.x > 2.8 {
+            p.vx -= 0.07
+        }
+        let v = hypot(p.vx, p.vy)
+        if v < 0.3 {
+            p.vx *= 0.7
+            p.vy *= 0.7
+        }
+        if v > 2.2 && p.st == STANDING { p.scare = 0.8 }
+        p.x += p.vx * DT
+        p.y += p.vy * DT
+        g.people[i] = p
+    }
+    for i in 0..PEOPLE {
+        let p = g.people[i]
+        if p.st != STANDING && p.st != LEAVING { continue }
+        for j in (i + 1)..PEOPLE {
+            if g.people[j].st != STANDING && g.people[j].st != LEAVING { continue }
+            let dx = g.people[j].x - p.x
+            let dy = g.people[j].y - p.y
+            let q = dx * dx + dy * dy
+            if q < 0.2 {
+                let d = sqrt(q) + 0.0001
+                let push = (0.447 - d) * 0.4
+                let nx = if d < 0.01 { 1.0 } else { dx / d }
+                let ny = dy / d
+                p.x -= nx * push
+                p.y -= ny * push
+                g.people[j].x += nx * push
+                g.people[j].y += ny * push
+                let rel = (g.people[j].vx - p.vx) * nx + (g.people[j].vy - p.vy) * ny
+                if rel < 0.0 {
+                    p.vx += nx * rel * 0.5
+                    p.vy += ny * rel * 0.5
+                    g.people[j].vx -= nx * rel * 0.5
+                    g.people[j].vy -= ny * rel * 0.5
+                }
+            }
+        }
+        // Límites del pasillo; frente a las puertas hay más lugar.
+        let door = abs(p.x - BACKDOOR) < 0.65 || p.x > 3.3
+        let hi: f32 = if door { 1.0 } else { 0.5 }
+        if p.x > 4.3 {
+            press = max(press, p.vx)
+            p.x = 4.3
+            p.vx = min(p.vx, 0.0)
+        }
+        if p.x < -4.9 {
+            press = max(press, -p.vx)
+            p.x = -4.9
+            p.vx = max(p.vx, 0.0)
+        }
+        if p.y < -0.4 {
+            p.y = -0.4
+            p.vy = max(p.vy, 0.0)
+        }
+        if p.y > hi {
+            p.y = hi
+            p.vy = min(p.vy, 0.0)
+        }
+        if p.st == LEAVING && g.door > 0.7 && abs(p.x - BACKDOOR) < 0.55 && p.y > 0.8 {
+            // Bajó.
+            let x = outx(g, BACKDOOR, 1.9)
+            let y = outy(g, BACKDOOR, 1.9)
+            p.st = STROLL
+            p.x = x
+            p.y = y
+            p.curb = 999999
+            p.vx = 0.0
+            p.vy = 0.0
+            p.t = 0.0
+            g.hud[8] += 1.0
+            anger(mut g, -2.5)
+            if rand(mut g) < 0.4 { say(mut g, x, y, 2.3, 4, 0.0, false) }
+        }
+        g.people[i] = p
+    }
+    if press > 2.4 { say(mut g, 0.0, 0.0, 0.0, 0, 1.0, false) }
+}
+
+/// Los que están en la calle: esperando, subiendo o caminando.
+fn walkers(mut g: G) {
+    let speed = hypot(g.vx, g.vy)
+    for i in 0..PEOPLE {
+        let p = g.people[i]
+        if p.st < WAITING { continue }
+        p.t += DT
+        p.scare = max(p.scare - DT, 0.0)
+        if p.st == WAITING {
+            p.rot = atan2(g.by - p.y, g.bx - p.x)
+            if hypot(g.bx - p.x, g.by - p.y) > 170.0 && p.dest <= g.next + 1 { p.st = NOBODY }
+        } else if p.st == BOARDING {
+            let tx = outx(g, FRONTDOOR, 1.75)
+            let ty = outy(g, FRONTDOOR, 1.75)
+            let dx = tx - p.x
+            let dy = ty - p.y
+            let d = max(hypot(dx, dy), 0.01)
+            // Hace la cola: espera si hay otro más cerca de la puerta.
+            let hold = false
+            for k in 0..PEOPLE {
+                if k == i || g.people[k].st != BOARDING { continue }
+                let ex = g.people[k].x - p.x
+                let ey = g.people[k].y - p.y
+                if ex * ex + ey * ey < 0.3 && hypot(tx - g.people[k].x, ty - g.people[k].y) < d { hold = true }
+            }
+            if !hold {
+                p.x += dx / d * 2.6 * DT
+                p.y += dy / d * 2.6 * DT
+            }
+            p.rot = atan2(dy, dx)
+            if d < 0.35 && g.door > 0.7 && speed < 1.0 {
+                p.st = STANDING
+                p.x = 3.9
+                p.y = 0.75
+                p.vx = -1.6
+                p.vy = -0.8
+                p.t = 0.0
+                let s = free_seat(g)
+                if s < 99 && rand(mut g) < 0.75 {
+                    p.st = SEATED
+                    p.seat = s
+                    p.x = 0.0
+                    p.y = 0.0
+                    p.vx = 0.0
+                    p.vy = 0.0
+                }
+                g.hud[16] += 1.0
+                if rand(mut g) < 0.35 { say(mut g, 0.0, 0.0, 0.0, 5, 1.0, false) }
+            } else if speed > 3.0 {
+                // Lo dejaste a pie.
+                p.st = STROLL
+                p.vx = 0.0
+                p.vy = 0.0
+                p.t = 0.0
+                p.rant = 5.0
+                p.curb = 999999
+                anger(mut g, 3.0)
+                say(mut g, p.x, p.y, 2.3, 6, 0.0, false)
+            }
+        } else {
+            if p.curb == 999999 {
+                g.people[i] = p
+                adopt(mut g, i)
+                p = g.people[i]
+            }
+            // Camina siguiendo el cordón, con la vereda a su lado.
+            let n0 = g.curb0[p.curb]
+            let n1 = g.curb0[p.curb + 1]
+            let total = g.cpts[n1 - 1].s
+            let pace: f32 = 1.15 + p.beat * 0.07
+            if p.rant <= 0.0 { p.s += p.way * pace * DT }
+            if p.s < 0.0 || p.s > total {
+                let shut = hypot(g.cpts[n0].x - g.cpts[n1 - 1].x, g.cpts[n0].y - g.cpts[n1 - 1].y) < 1.0
+                if shut { p.s = if p.s < 0.0 { p.s + total } else { p.s - total } } else { p.way = -p.way }
+            }
+            let q = along_curve(g.cpts, n0, n1 - n0, p.s)
+            let tx = q.x + sin(q.z) * p.off
+            let ty = q.y - cos(q.z) * p.off
+            let ex = tx - p.x
+            let ey = ty - p.y
+            let far = max(hypot(ex, ey), 0.001)
+            let go = min(far, (if far > 1.5 { 2.4 } else { pace * 1.15 }) * DT)
+            // Salta a un costado si se le viene el colectivo encima.
+            let dx = p.x - g.bx
+            let dy = p.y - g.by
+            let lx = dx * g.ca + dy * g.sa
+            let ly = -dx * g.sa + dy * g.ca
+            if abs(ly) < BUSY + 0.8 && lx > -BUSX && lx < BUSX + 1.5 + speed * 0.55 && speed > 1.5 {
+                let s = sign(ly)
+                p.x -= g.sa * s * 5.5 * DT
+                p.y += g.ca * s * 5.5 * DT
+                if p.scare <= 0.0 {
+                    say(mut g, p.x, p.y, 2.0, 2, 0.0, false)
+                    p.rant = 3.0
+                }
+                p.scare = 1.0
+            } else if p.rant <= 0.0 {
+                p.x += ex / far * go
+                p.y += ey / far * go
+                if go > 0.004 { p.rot += turn(atan2(ey, ex) - p.rot) * 0.12 }
+            } else {
+                p.rot += turn(atan2(g.by - p.y, g.bx - p.x) - p.rot) * 0.15
+            }
+            p.vx = go / DT
+            p.rant = max(p.rant - DT, 0.0)
+            if hypot(dx, dy) > 150.0 { p.st = NOBODY }
+        }
+        g.people[i] = p
+    }
+    // Repone peatones, lejos de la vista directa salvo al arrancar.
+    let n: u32 = 0
+    for i in 0..PEOPLE {
+        if g.people[i].st == STROLL { n += 1 }
+    }
+    if n < 84 && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 55.0 }) }
+}
+
+fn stroller(mut g: G, from: f32) {
+    let c = g.nc[pick(mut g, g.nearc)]
+    let n0 = g.curb0[c]
+    let n1 = g.curb0[c + 1]
+    let total = g.cpts[n1 - 1].s
+    if total < 25.0 { return }
+    let s = rand(mut g) * total
+    let q = along_curve(g.cpts, n0, n1 - n0, s)
+    let off = 1.0 + rand(mut g) * 2.2
+    let x = q.x + sin(q.z) * off
+    let y = q.y - cos(q.z) * off
+    let d = hypot(x - g.bx, y - g.by)
+    if d < from || d > 130.0 { return }
+    let i = spawn(mut g, STROLL, x, y, 0)
+    if i >= PEOPLE { return }
+    g.people[i].curb = c
+    g.people[i].s = s
+    g.people[i].off = off
+    g.people[i].way = if rand(mut g) < 0.5 { 1.0 } else { -1.0 }
+}
+
+// ── Paradas ────────────────────────────────────────────────────────────────────────────────────
+
+fn service(mut g: G) {
+    let k = g.next
+    if k >= g.count[N_HALTS] { return }
+    let speed = hypot(g.vx, g.vy)
+    let h = g.halts[k]
+    let hc = cos(h.a)
+    let hs = sin(h.a)
+    let dx = g.bx + g.ca * 1.5 - h.x
+    let dy = g.by + g.sa * 1.5 - h.y
+    let f = dx * hc + dy * hs
+    let s = abs(dx * -hs + dy * hc)
+    let there = abs(f) < 9.5 && s < 6.0
+    let gap = h.s - g.along
+    g.hud[9] = k.to_f32()
+    g.hud[10] = gap
+    g.hud[33] = if there { 1.0 } else { 0.0 }
+
+    if g.rung == 0 && gap < 90.0 {
+        g.rung = 1
+        let n: u32 = 0
+        for i in 0..PEOPLE {
+            let q = g.people[i]
+            if (q.st == STANDING || q.st == SEATED) && q.dest <= k { n += 1 }
+        }
+        if n > 0 {
+            g.hud[14] += 1.0
+            say(mut g, 0.0, 0.0, 0.0, 3, 1.0, true)
+        }
+    }
+    if there && speed < 0.7 && g.served == 0 {
+        // Abre las puertas: bajan por atrás y suben por adelante.
+        g.served = 1
+        g.dwell = 0.0
+        g.hud[17] += 1.0
+        for i in 0..PEOPLE {
+            let q = g.people[i]
+            if q.st == SEATED && q.dest <= k {
+                q.x = seatx(q.seat)
+                q.y = 0.0
+                q.vx = 0.0
+                q.vy = 0.0
+                q.st = LEAVING
+            } else if q.st == STANDING && q.dest <= k {
+                q.st = LEAVING
+            } else if q.st == WAITING && hypot(q.x - h.x, q.y - h.y) < 9.0 {
+                q.st = BOARDING
+                q.t = 0.0
+            }
+            g.people[i] = q
+        }
+    }
+    let goal: f32 = 0.0
+    if g.served == 1 {
+        g.dwell += DT
+        let busy: u32 = 0
+        for i in 0..PEOPLE {
+            let st = g.people[i].st
+            if st == LEAVING || st == BOARDING { busy += 1 }
+        }
+        goal = 1.0
+        let gone = speed > 2.5
+        if busy == 0 && g.dwell > 1.2 || gone || g.dwell > 25.0 {
+            if gone && busy > 0 {
+                anger(mut g, 7.0)
+                say(mut g, 0.0, 0.0, 0.0, 6, 1.0, true)
+            }
+            // Los que no llegaron a bajar siguen de parados.
+            for i in 0..PEOPLE {
+                if g.people[i].st == LEAVING { g.people[i].st = STANDING }
+            }
+            g.served = 0
+            g.hud[17] += 1.0
+            advance(mut g)
+        }
+    } else if gap < -16.0 {
+        // Se la salteó.
+        anger(mut g, 16.0)
+        g.hud[13] = max(g.hud[13], 0.0)
+        g.hud[19] += 1.0
+        say(mut g, 0.0, 0.0, 0.0, 6, 1.0, true)
+        advance(mut g)
+    }
+    g.door += clamp(goal - g.door, -DT * 2.2, DT * 2.2)
+}
+
+fn advance(mut g: G) {
+    g.next += 1
+    g.rung = 0
+    if g.next >= g.count[N_HALTS] {
+        g.mode = if g.mode == 0 { 4 } else { 2 }
+        return
+    }
+    if g.next + 1 < g.count[N_HALTS] { queue(mut g, g.next + 1) }
+}
+

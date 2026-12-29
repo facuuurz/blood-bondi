@@ -1,0 +1,45 @@
+{
+ "ejes": "x este, y sur, z arriba (three.js: X=x, Y=z, Z=y)",
+ "dia": {
+  "hdr": "cielo_dia.hdr",
+  "visible": "cielo_dia.webp",
+  "sol_direccion": [
+   -0.7451,
+   -0.2566,
+   0.6157
+  ],
+  "sol_direccion_three": [
+   -0.7451,
+   0.6157,
+   -0.2566
+  ],
+  "sol_elevacion_grados": 38.0,
+  "sol_azimut_grados": 289.0,
+  "sol_color_lineal": [
+   0.99,
+   1.0,
+   0.909
+  ],
+  "sol_intensidad": 10.53,
+  "luminancia_media_cielo": 1.0,
+  "nota": "El HDR ya esta girado: con el mapeo equirectangular de three.js y rotacion 0 el sol cae en sol_direccion. El disco solar esta recortado a luminancia 30; la energia sacada es sol_intensidad (DirectionalLight.intensity con environmentIntensity 1). El hemisferio de abajo es un gris de calle, no espejo."
+ },
+ "noche": {
+  "hdr": "cielo_noche.hdr",
+  "visible": "cielo_noche.webp",
+  "luna_direccion": [
+   0.45,
+   -0.55,
+   0.7
+  ],
+  "luna_color_lineal": [
+   0.62,
+   0.72,
+   1.0
+  ],
+  "luna_intensidad": 0.05,
+  "luminancia_media": 0.16,
+  "nota": "Calle con faroles calidos. Misma escala que el dia: subir la exposicion entre 2 y 3 veces de noche."
+ },
+ "visible": "equirectangular, hemisferio superior: fila 0 = cenit, ultima fila = horizonte; u = atan2(Z, X)/(2 pi) + 0.5. sRGB, ya con tono aplicado (usar toneMapped = false)."
+}

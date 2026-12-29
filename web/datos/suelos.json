@@ -1,0 +1,122 @@
+[
+ {
+  "nombre": "asfalto_a",
+  "color": "suelos/asfalto_a_color.webp",
+  "nra": "suelos/asfalto_a_nra.webp",
+  "metros": 5.0,
+  "nota": "asfalto gastado parejo",
+  "fuente": "Poly Haven asphalt_04 + ambientCG Asphalt015"
+ },
+ {
+  "nombre": "asfalto_b",
+  "color": "suelos/asfalto_b_color.webp",
+  "nra": "suelos/asfalto_b_nra.webp",
+  "metros": 5.0,
+  "nota": "asfalto con parches y grietas",
+  "fuente": "Poly Haven asphalt_04, asphalt_02 + ambientCG Asphalt015"
+ },
+ {
+  "nombre": "empedrado",
+  "color": "suelos/empedrado_color.webp",
+  "nra": "suelos/empedrado_nra.webp",
+  "metros": 2.2,
+  "nota": "adoquin de granito, piedra pulida por el transito",
+  "fuente": "Poly Haven cobblestone_floor_08"
+ },
+ {
+  "nombre": "vereda_vainilla",
+  "color": "suelos/vereda_vainilla_color.webp",
+  "nra": "suelos/vereda_vainilla_nra.webp",
+  "metros": 2.4,
+  "nota": "baldosa vainilla 20x20 alternada",
+  "fuente": "geometria propia + ambientCG Concrete024"
+ },
+ {
+  "nombre": "vereda_64panes",
+  "color": "suelos/vereda_64panes_color.webp",
+  "nra": "suelos/vereda_64panes_nra.webp",
+  "metros": 3.2,
+  "nota": "baldosa 40x40 de 64 panes",
+  "fuente": "geometria propia + ambientCG Concrete022"
+ },
+ {
+  "nombre": "cordon_granito",
+  "color": "suelos/cordon_granito_color.webp",
+  "nra": "suelos/cordon_granito_nra.webp",
+  "metros": 2.4,
+  "nota": "juntas verticales cada 60 a 65 cm: alinear U con el largo del cordon",
+  "fuente": "ambientCG Granite005B"
+ },
+ {
+  "nombre": "cesped",
+  "color": "suelos/cesped_color.webp",
+  "nra": "suelos/cesped_nra.webp",
+  "metros": 3.0,
+  "nota": "",
+  "fuente": "ambientCG Grass004"
+ },
+ {
+  "nombre": "polvo_ladrillo",
+  "color": "suelos/polvo_ladrillo_color.webp",
+  "nra": "suelos/polvo_ladrillo_nra.webp",
+  "metros": 3.0,
+  "nota": "plazas",
+  "fuente": "Poly Haven baseball_playground"
+ },
+ {
+  "nombre": "tierra",
+  "color": "suelos/tierra_color.webp",
+  "nra": "suelos/tierra_nra.webp",
+  "metros": 2.5,
+  "nota": "canteros",
+  "fuente": "Poly Haven dirt_floor"
+ },
+ {
+  "nombre": "hormigon",
+  "color": "suelos/hormigon_color.webp",
+  "nra": "suelos/hormigon_nra.webp",
+  "metros": 3.0,
+  "nota": "",
+  "fuente": "ambientCG Concrete036"
+ },
+ {
+  "nombre": "membrana_aluminio",
+  "color": "suelos/membrana_aluminio_color.webp",
+  "nra": "suelos/membrana_aluminio_nra.webp",
+  "metros": 3.0,
+  "nota": "membrana plateada de azotea, paños de 1 m",
+  "fuente": "geometria propia + Poly Haven dirty_concrete"
+ },
+ {
+  "nombre": "revoque",
+  "color": "suelos/revoque_color.webp",
+  "nra": "suelos/revoque_nra.webp",
+  "metros": 3.0,
+  "nota": "neutro claro, se puede tenir",
+  "fuente": "Poly Haven white_plaster_02"
+ },
+ {
+  "nombre": "ladrillo",
+  "color": "suelos/ladrillo_color.webp",
+  "nra": "suelos/ladrillo_nra.webp",
+  "metros": 3.0,
+  "nota": "",
+  "fuente": "Poly Haven brick_wall_006"
+ },
+ {
+  "nombre": "chapa_acanalada",
+  "color": "suelos/chapa_acanalada_color.webp",
+  "nra": "suelos/chapa_acanalada_nra.webp",
+  "metros": 2.0,
+  "nota": "ondas verticales de 7,6 cm",
+  "fuente": "ambientCG CorrugatedSteel005"
+ },
+ {
+  "nombre": "marmol",
+  "color": "suelos/marmol_color.webp",
+  "nra": "suelos/marmol_nra.webp",
+  "metros": 2.0,
+  "nota": "",
+  "fuente": "ambientCG Marble001"
+ }
+]

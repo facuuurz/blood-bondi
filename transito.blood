@@ -1,0 +1,369 @@
+/// El tránsito: autos que siguen las cuadras y las manos, doblan en los cruces, estacionan y se chocan.
+namespace bondi
+
+// Tipos de vehículo: 0 taxi, 1 sedán, 2 hatch, 3 utilitario, 4 suv, 5 pickup, 6 moto, 7 otro colectivo.
+
+fn halflen(kind: u32) -> f32 {
+    match kind {
+        0 | 1 => 2.2,
+        2 => 1.95,
+        3 => 2.3,
+        4 => 2.25,
+        5 => 2.5,
+        6 => 1.0,
+        _ => 5.4,
+    }
+}
+
+fn halfwide(kind: u32) -> f32 { if kind == 6 { 0.4 } else if kind == 7 { 1.25 } else { 0.9 } }
+
+fn carcol(n: u32) -> u32 {
+    match n % 12 {
+        0 | 1 | 2 => 0xe9e9e6,
+        3 | 4 => 0x9a9ea3,
+        5 | 6 => 0x33363b,
+        7 => 0x1c1d20,
+        8 => 0x7d1f22,
+        9 => 0x27466f,
+        10 => 0x5d666b,
+        _ => 0x8a7d66,
+    }
+}
+
+fn pick_kind(mut g: G) -> u32 {
+    let r = pick(mut g, 100)
+    if r < 27 { 0 } else if r < 45 { 1 } else if r < 66 { 2 } else if r < 75 { 3 } else if r < 87 { 4 } else if r < 90 { 5 } else if r < 97 { 6 } else { 7 }
+}
+
+fn blank() -> Car {
+    Car {
+        st: GONE, kind: 0, x: 0.0, y: 0.0, a: 0.0, vx: 0.0, vy: 0.0, w: 0.0, v: 0.0, sp: 8.0, t: 0.0, col: 0, brake: 0.0, odo: 0.0,
+        e: 0, dir: 0, lane: 0, s: 0.0, turning: 0, ne: 0, nd: 0, nl: 0, qx0: 0.0, qy0: 0.0, qx1: 0.0, qy1: 0.0, qx2: 0.0, qy2: 0.0,
+        ql: 1.0, stuck: 0.0, slot: 999999, steer: 0.0,
+    }
+}
+
+fn clear_spot(g: G, x: f32, y: f32, r: f32) -> bool {
+    if hypot(x - g.bx, y - g.by) < r + 6.0 { return false }
+    for k in 0..CARS {
+        if g.cars[k].st != GONE && hypot(g.cars[k].x - x, g.cars[k].y - y) < r { return false }
+    }
+    true
+}
+
+/// Pone un auto andando en alguna cuadra cercana.
+fn enter(mut g: G, i: u32, from: f32) {
+    if g.neare == 0 { return }
+    let id = g.ne[pick(mut g, g.neare)]
+    let e = g.edges[id]
+    if e.len < 22.0 || e.w < 3.0 { return }
+    let dir: u32 = if e.m == 1 { 0 } else { pick(mut g, 2) }
+    let n = lanes(e, dir)
+    if n == 0 { return }
+    let lane = pick(mut g, n)
+    let s0 = start_at(g, e, dir)
+    let s1 = stop_at(g, e, dir)
+    if s1 - s0 < 8.0 { return }
+    let s = s0 + rand(mut g) * (s1 - s0)
+    let p = on_edge(g, e, dir, lane, s)
+    let d = hypot(p.x - g.bx, p.y - g.by)
+    if d < from || d > 225.0 || !clear_spot(g, p.x, p.y, 9.5) { return }
+    let kind = pick_kind(mut g)
+    if kind == 7 && e.w < 9.0 { kind = 2 }
+    let c = blank()
+    c.st = DRIVING
+    c.kind = kind
+    c.x = p.x
+    c.y = p.y
+    c.a = p.z
+    c.e = id
+    c.dir = dir
+    c.lane = lane
+    c.s = s
+    c.sp = (if e.w > 10.0 { 11.0 } else { 7.5 }) + rand(mut g) * 3.5
+    c.v = c.sp * 0.6
+    c.col = carcol(pick(mut g, 12))
+    g.cars[i] = c
+}
+
+/// Activa los autos estacionados que quedan cerca.
+fn park(mut g: G) {
+    let busy: u32 = 0
+    for i in 0..CARS {
+        if g.cars[i].st == PARKED { busy += 1 }
+    }
+    if busy >= 44 { return }
+    for tries in 0..6u32 {
+        if g.nears == 0 { return }
+        let id = g.ns[pick(mut g, g.nears)]
+        if g.used[id] != 0 { continue }
+        let q = g.slots[id]
+        if hash(id.to_i32(), 3, 5) % 100 > 82 { continue }
+        for i in 0..CARS {
+            if g.cars[i].st != GONE { continue }
+            let c = blank()
+            c.st = PARKED
+            c.kind = match hash(id.to_i32(), 7, 9) % 12 {
+                0 | 1 | 2 | 3 | 4 => 2,
+                5 | 6 | 7 => 1,
+                8 | 9 => 4,
+                10 => 3,
+                _ => 5,
+            }
+            c.x = q.x
+            c.y = q.y
+            c.a = q.a
+            c.col = carcol(hash(id.to_i32(), 11, 2))
+            c.slot = id
+            g.used[id] = 1
+            g.cars[i] = c
+            return
+        }
+    }
+}
+
+/// Decide por dónde sigue y arma la curva para cruzar la esquina.
+fn choose_way(mut g: G, i: u32) -> bool {
+    let c = g.cars[i]
+    let e = g.edges[c.e]
+    let n = node_end(e, c.dir)
+    let from = g.out0[n]
+    let count = g.out0[n + 1] - from
+    let best: f32 = -1000000.0
+    let found = false
+    for k in 0..count {
+        let code = g.outs[from + k]
+        let id = code >> 1
+        let dir = code & 1
+        if id == c.e { continue }
+        let o = g.edges[id]
+        let ln = lanes(o, dir)
+        if ln == 0 || o.len < 4.0 { continue }
+        let q = on_edge(g, o, dir, 0, start_at(g, o, dir))
+        let bend = abs(turn(q.z - c.a))
+        if bend > 2.4 { continue }
+        // Prefiere seguir derecho y las calles anchas.
+        let score = -bend * 1.1 + rand(mut g) * 1.6 + min(o.w, 16.0) * 0.03
+        if score > best {
+            best = score
+            found = true
+            c.ne = id
+            c.nd = dir
+            // Dobla desde el carril de la derecha a la derecha, y desde la izquierda a la izquierda.
+            let to = turn(q.z - c.a)
+            c.nl = if to > 0.5 { ln - 1 } else if to < -0.5 { 0 } else { std.num.min(c.lane, ln - 1) }
+        }
+    }
+    if !found { return false }
+    let o = g.edges[c.ne]
+    let p = on_edge(g, o, c.nd, c.nl, start_at(g, o, c.nd))
+    c.qx0 = c.x
+    c.qy0 = c.y
+    c.qx2 = p.x
+    c.qy2 = p.y
+    // Punto de control: donde se cortan los dos rumbos.
+    let ux = cos(c.a)
+    let uy = sin(c.a)
+    let wx = cos(p.z)
+    let wy = sin(p.z)
+    let det = ux * wy - uy * wx
+    let mx = (c.x + p.x) * 0.5
+    let my = (c.y + p.y) * 0.5
+    if abs(det) > 0.2 {
+        let t = ((p.x - c.x) * wy - (p.y - c.y) * wx) / det
+        if t > 0.0 && t < 60.0 {
+            mx = c.x + ux * t
+            my = c.y + uy * t
+        }
+    }
+    c.qx1 = mx
+    c.qy1 = my
+    c.ql = max((hypot(mx - c.qx0, my - c.qy0) + hypot(c.qx2 - mx, c.qy2 - my) + hypot(c.qx2 - c.qx0, c.qy2 - c.qy0)) * 0.5, 0.5)
+    c.turning = 1
+    c.s = 0.0
+    g.cars[i] = c
+    true
+}
+
+fn drive(mut g: G, i: u32, speed: f32) {
+    let c = g.cars[i]
+    let e = g.edges[c.e]
+    let want = c.sp
+    let nose = halflen(c.kind)
+    let ux = cos(c.a)
+    let uy = sin(c.a)
+    let red = false
+    if c.turning == 0 {
+        let end = stop_at(g, e, c.dir) - nose
+        let gap = end - c.s
+        let n = node_end(e, c.dir)
+        if g.nodes[n].sem == 1 && gap > -1.0 && gap < 70.0 {
+            let grp = if c.dir == 0 { e.gb } else { e.ga }
+            if signal(g, n, grp) < 2 {
+                red = true
+                if gap < 5.0 + c.v * c.v / 8.0 { want = min(want, max(gap * 0.9, 0.0)) }
+            }
+        }
+        // No se mete en la bocacalle si hay alguien trabado adentro.
+        if !red && gap > -1.0 && gap < 3.0 + c.v * c.v / 8.0 && c.stuck < 7.0 {
+            for k in 0..CARS {
+                let o = g.cars[k]
+                if o.st == DRIVING && o.turning == 1 && o.v < 0.6 && o.stuck > 0.7 && hypot(o.x - g.nodes[n].x, o.y - g.nodes[n].y) < g.nodes[n].r + 3.0 {
+                    want = min(want, max(gap * 0.9, 0.0))
+                    break
+                }
+            }
+        }
+        // Afloja antes de la esquina.
+        if gap < 14.0 && g.nodes[n].sem == 0 { want = min(want, 5.5 + max(gap, 0.0) * 0.25) }
+    } else {
+        let bend = hypot(c.qx1 * 2.0 - c.qx0 - c.qx2, c.qy1 * 2.0 - c.qy0 - c.qy2)
+        want = min(want, if bend > 6.0 { 4.6 } else if bend > 2.5 { 6.5 } else { 10.0 })
+    }
+    // Lo que tiene adelante. Si está trabado hace rato, pasa igual.
+    let ghost = c.stuck > 9.0
+    for k in -1..2i32 {
+        let bx = g.bx + g.ca * k.to_f32() * 4.2 - c.x
+        let by = g.by + g.sa * k.to_f32() * 4.2 - c.y
+        let f = bx * ux + by * uy
+        let s = abs(bx * uy - by * ux)
+        if f > 0.0 && f < nose + 4.8 + c.v * 0.9 && s < halfwide(c.kind) + BUSY + 0.35 {
+            want = min(want, max((f - nose - 3.4) * 0.6, 0.0))
+            if speed < 2.0 && c.t <= 0.0 && rand(mut g) < 0.008 {
+                c.t = 7.0
+                g.hud[15] += 1.0
+                say(mut g, c.x, c.y, 1.9, 10, 0.0, false)
+            }
+        }
+    }
+    if !ghost {
+        for k in 0..CARS {
+            let o = g.cars[k]
+            if k == i || o.st == GONE { continue }
+            let bx = o.x - c.x
+            let by = o.y - c.y
+            if abs(bx) > 26.0 || abs(by) > 26.0 { continue }
+            let f = bx * ux + by * uy
+            let s = abs(bx * uy - by * ux)
+            let tilt = abs(cos(o.a) * uy - sin(o.a) * ux)
+            let ol = halflen(o.kind)
+            let span = halfwide(c.kind) + halfwide(o.kind) * (1.0 - tilt) + ol * tilt * 0.8 + 0.15
+            let deep = ol * (1.0 - tilt) + halfwide(o.kind) * tilt
+            if f > 0.0 && s < span && f < nose + deep + 2.0 + c.v * 0.95 {
+                // En un cruce tiene prioridad el que ya está adentro.
+                if tilt > 0.6 && o.st == DRIVING && (c.turning > o.turning || (c.turning == o.turning && i < k)) { continue }
+                want = min(want, max((f - nose - deep - 1.3) * 0.7, 0.0))
+            }
+        }
+    }
+    c.stuck = if c.v < 0.3 && !red { c.stuck + DT } else { max(c.stuck - DT * (if ghost { 1.4 } else { 6.0 }), 0.0) }
+    c.t = max(c.t - DT, 0.0)
+    let dv = clamp(want - c.v, -8.0 * DT, 2.6 * DT)
+    c.brake += ((if dv < -1.2 * DT || c.v < 0.3 { 1.0 } else { 0.0 }) - c.brake) * 0.2
+    c.v = max(c.v + dv, 0.0)
+    c.s += c.v * DT
+    c.odo += c.v * DT
+    let was = c.a
+    if c.turning == 0 {
+        let p = on_edge(g, e, c.dir, c.lane, c.s)
+        // Se acomoda de a poco al carril, sin saltos.
+        c.x += (p.x - c.x) * 0.35
+        c.y += (p.y - c.y) * 0.35
+        c.a += turn(p.z - c.a) * 0.18
+        if c.s >= stop_at(g, e, c.dir) - nose * 0.4 {
+            g.cars[i] = c
+            if !choose_way(mut g, i) { g.cars[i].st = GONE }
+            return
+        }
+    } else {
+        let t = min(c.s / c.ql, 1.0)
+        let r = 1.0 - t
+        c.x = c.qx0 * r * r + c.qx1 * 2.0 * r * t + c.qx2 * t * t
+        c.y = c.qy0 * r * r + c.qy1 * 2.0 * r * t + c.qy2 * t * t
+        let dx = (c.qx1 - c.qx0) * r + (c.qx2 - c.qx1) * t
+        let dy = (c.qy1 - c.qy0) * r + (c.qy2 - c.qy1) * t
+        if hypot(dx, dy) > 0.05 { c.a += turn(atan2(dy, dx) - c.a) * 0.3 }
+        if t >= 1.0 {
+            c.e = c.ne
+            c.dir = c.nd
+            c.lane = c.nl
+            c.turning = 0
+            let o = g.edges[c.e]
+            c.s = start_at(g, o, c.dir)
+            c.sp = (if o.w > 10.0 { 11.0 } else { 7.5 }) + rand(mut g) * 3.5
+        }
+    }
+    c.steer += (clamp(turn(c.a - was) * 14.0, -0.6, 0.6) - c.steer) * 0.2
+    c.a = turn(c.a)
+    c.vx = cos(c.a) * c.v
+    c.vy = sin(c.a) * c.v
+    g.cars[i] = c
+}
+
+fn traffic(mut g: G) {
+    let speed = hypot(g.vx, g.vy)
+    let moving: u32 = 0
+    for i in 0..CARS {
+        let c = g.cars[i]
+        if c.st == DRIVING {
+            moving += 1
+            drive(mut g, i, speed)
+        } else if c.st == LOOSE {
+            c.a += c.w * DT
+            c.w *= 0.955
+            c.vx *= 0.955
+            c.vy *= 0.955
+            c.x += c.vx * DT
+            c.y += c.vy * DT
+            c.t += DT
+            if c.t < 7.0 && rand(mut g) < 0.12 {
+                let up = 1.0 + rand(mut g)
+                puff(mut g, c.x + cos(c.a) * 1.6, c.y + sin(c.a) * 1.6, 1.0, 0.2, -0.2, up, 0.4, 1.8, 0xb8b2bb)
+            }
+            g.cars[i] = c
+        }
+        let q = g.cars[i]
+        if q.st == GONE { continue }
+        let far = hypot(q.x - g.bx, q.y - g.by)
+        let limit: f32 = if q.st == PARKED { 140.0 } else { 240.0 }
+        if far > limit || (q.st == DRIVING && q.stuck > 22.0 && far > 45.0) || (q.st == LOOSE && q.t > 25.0 && (far > 45.0 || q.t > 45.0 || (q.x - g.bx) * g.ca + (q.y - g.by) * g.sa < -9.0)) {
+            if q.slot != 999999 && q.st == PARKED { g.used[q.slot] = 0 }
+            g.cars[i].st = GONE
+        }
+    }
+    if moving < 50 {
+        for i in 0..CARS {
+            if g.cars[i].st == GONE {
+                enter(mut g, i, 105.0)
+                break
+            }
+        }
+    }
+    park(mut g)
+    for i in 0..CARS {
+        if g.cars[i].st != LOOSE { continue }
+        for k in 0..CARS {
+            if k == i || g.cars[k].st == GONE { continue }
+            let dx = g.cars[k].x - g.cars[i].x
+            let dy = g.cars[k].y - g.cars[i].y
+            let d = hypot(dx, dy)
+            if d < 2.8 && d > 0.01 {
+                let nx = dx / d
+                let ny = dy / d
+                let push = (2.8 - d) * 0.5
+                g.cars[i].x -= nx * push
+                g.cars[i].y -= ny * push
+                let rel = (g.cars[i].vx - g.cars[k].vx) * nx + (g.cars[i].vy - g.cars[k].vy) * ny
+                if rel > 1.2 {
+                    g.cars[k].st = LOOSE
+                    g.cars[k].t = 0.0
+                    g.cars[k].vx += nx * rel * 0.8
+                    g.cars[k].vy += ny * rel * 0.8
+                    g.cars[k].w += (rand(mut g) - 0.5) * rel * 0.5
+                    g.cars[i].vx -= nx * rel * 0.6
+                    g.cars[i].vy -= ny * rel * 0.6
+                }
+            }
+        }
+    }
+}

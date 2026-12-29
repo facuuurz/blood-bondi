@@ -1,0 +1,404 @@
+{
+ "version": 1,
+ "fps": 20,
+ "cuadros": 156,
+ "caja": {
+  "min": [
+   -1.0,
+   -0.2,
+   -1.0
+  ],
+  "max": [
+   1.0,
+   2.2,
+   1.0
+  ]
+ },
+ "clips": [
+  {
+   "nombre": "caminar",
+   "inicio": 0,
+   "cuadros": 24,
+   "ciclo": true
+  },
+  {
+   "nombre": "parado",
+   "inicio": 24,
+   "cuadros": 40,
+   "ciclo": true
+  },
+  {
+   "nombre": "sentado",
+   "inicio": 64,
+   "cuadros": 20,
+   "ciclo": true
+  },
+  {
+   "nombre": "agarrado",
+   "inicio": 84,
+   "cuadros": 24,
+   "ciclo": true
+  },
+  {
+   "nombre": "puteando",
+   "inicio": 108,
+   "cuadros": 32,
+   "ciclo": true
+  },
+  {
+   "nombre": "susto",
+   "inicio": 140,
+   "cuadros": 16,
+   "ciclo": false
+  }
+ ],
+ "agarre": [
+  0.15,
+  1.95,
+  0.2
+ ],
+ "asiento": 0.44,
+ "bytes": 1727218,
+ "personas": [
+  {
+   "nombre": "oficinista",
+   "descripcion": "Oficinista de traje azul",
+   "capa": 0,
+   "textura": "gente/oficinista.webp",
+   "metrosPorCiclo": 1.496,
+   "huesos": 52,
+   "escalaT": 2.075065088899059,
+   "rot": 0,
+   "tras": 64896,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2366,
+     "pos": 113568,
+     "nor": 123768,
+     "uv": 127168,
+     "hueso": 133968,
+     "peso": 140768,
+     "indices": 147568
+    },
+    {
+     "vertices": 395,
+     "triangulos": 470,
+     "pos": 161764,
+     "nor": 164136,
+     "uv": 164928,
+     "hueso": 166508,
+     "peso": 168088,
+     "indices": 169668
+    }
+   ],
+   "altura": 1.82
+  },
+  {
+   "nombre": "senora_mayor",
+   "descripcion": "Señora mayor canosa de saco largo",
+   "capa": 1,
+   "textura": "gente/senora_mayor.webp",
+   "metrosPorCiclo": 1.277,
+   "huesos": 52,
+   "escalaT": 2.273366093523695,
+   "rot": 172488,
+   "tras": 237384,
+   "lods": [
+    {
+     "vertices": 1699,
+     "triangulos": 2338,
+     "pos": 286056,
+     "nor": 296252,
+     "uv": 299652,
+     "hueso": 306448,
+     "peso": 313244,
+     "indices": 320040
+    },
+    {
+     "vertices": 395,
+     "triangulos": 474,
+     "pos": 334068,
+     "nor": 336440,
+     "uv": 337232,
+     "hueso": 338812,
+     "peso": 340392,
+     "indices": 341972
+    }
+   ],
+   "altura": 1.73
+  },
+  {
+   "nombre": "estudiante",
+   "descripcion": "Estudiante de buzo negro y bermuda de jean",
+   "capa": 2,
+   "textura": "gente/estudiante.webp",
+   "metrosPorCiclo": 1.457,
+   "huesos": 52,
+   "escalaT": 2.2381041462002895,
+   "rot": 344816,
+   "tras": 409712,
+   "lods": [
+    {
+     "vertices": 1699,
+     "triangulos": 2366,
+     "pos": 458384,
+     "nor": 468580,
+     "uv": 471980,
+     "hueso": 478776,
+     "peso": 485572,
+     "indices": 492368
+    },
+    {
+     "vertices": 394,
+     "triangulos": 478,
+     "pos": 506564,
+     "nor": 508928,
+     "uv": 509716,
+     "hueso": 511292,
+     "peso": 512868,
+     "indices": 514444
+    }
+   ],
+   "altura": 1.73
+  },
+  {
+   "nombre": "obrero",
+   "descripcion": "Obrero de chaleco naranja y casco",
+   "capa": 3,
+   "textura": "gente/obrero.webp",
+   "metrosPorCiclo": 1.438,
+   "huesos": 52,
+   "escalaT": 2.340282871578647,
+   "rot": 517312,
+   "tras": 582208,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2491,
+     "pos": 630880,
+     "nor": 641080,
+     "uv": 644480,
+     "hueso": 651280,
+     "peso": 658080,
+     "indices": 664880
+    },
+    {
+     "vertices": 393,
+     "triangulos": 480,
+     "pos": 679828,
+     "nor": 682188,
+     "uv": 682976,
+     "hueso": 684548,
+     "peso": 686120,
+     "indices": 687692
+    }
+   ],
+   "altura": 1.83
+  },
+  {
+   "nombre": "jubilado",
+   "descripcion": "Jubilado canoso de saco de tweed",
+   "capa": 4,
+   "textura": "gente/jubilado.webp",
+   "metrosPorCiclo": 1.214,
+   "huesos": 52,
+   "escalaT": 2.0621967495344125,
+   "rot": 690572,
+   "tras": 755468,
+   "lods": [
+    {
+     "vertices": 1699,
+     "triangulos": 2475,
+     "pos": 804140,
+     "nor": 814336,
+     "uv": 817736,
+     "hueso": 824532,
+     "peso": 831328,
+     "indices": 838124
+    },
+    {
+     "vertices": 394,
+     "triangulos": 506,
+     "pos": 852976,
+     "nor": 855340,
+     "uv": 856128,
+     "hueso": 857704,
+     "peso": 859280,
+     "indices": 860856
+    }
+   ],
+   "altura": 1.8
+  },
+  {
+   "nombre": "senor",
+   "descripcion": "Señor de camisa gris y pantalon caqui",
+   "capa": 5,
+   "textura": "gente/senor.webp",
+   "metrosPorCiclo": 1.496,
+   "huesos": 52,
+   "escalaT": 2.3409671837358212,
+   "rot": 863892,
+   "tras": 928788,
+   "lods": [
+    {
+     "vertices": 1699,
+     "triangulos": 2734,
+     "pos": 977460,
+     "nor": 987656,
+     "uv": 991056,
+     "hueso": 997852,
+     "peso": 1004648,
+     "indices": 1011444
+    },
+    {
+     "vertices": 394,
+     "triangulos": 531,
+     "pos": 1027848,
+     "nor": 1030212,
+     "uv": 1031000,
+     "hueso": 1032576,
+     "peso": 1034152,
+     "indices": 1035728
+    }
+   ],
+   "altura": 1.79
+  },
+  {
+   "nombre": "joven",
+   "descripcion": "Joven de rulos con campera",
+   "capa": 6,
+   "textura": "gente/joven.webp",
+   "metrosPorCiclo": 1.438,
+   "huesos": 52,
+   "escalaT": 2.062243336361634,
+   "rot": 1038916,
+   "tras": 1103812,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2082,
+     "pos": 1152484,
+     "nor": 1162684,
+     "uv": 1166084,
+     "hueso": 1172884,
+     "peso": 1179684,
+     "indices": 1186484
+    },
+    {
+     "vertices": 394,
+     "triangulos": 502,
+     "pos": 1198976,
+     "nor": 1201340,
+     "uv": 1202128,
+     "hueso": 1203704,
+     "peso": 1205280,
+     "indices": 1206856
+    }
+   ],
+   "altura": 1.86
+  },
+  {
+   "nombre": "empleada",
+   "descripcion": "Empleada de saco rosa y jean",
+   "capa": 7,
+   "textura": "gente/empleada.webp",
+   "metrosPorCiclo": 1.63,
+   "huesos": 52,
+   "escalaT": 2.2716482344692364,
+   "rot": 1209868,
+   "tras": 1274764,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2193,
+     "pos": 1323436,
+     "nor": 1333636,
+     "uv": 1337036,
+     "hueso": 1343836,
+     "peso": 1350636,
+     "indices": 1357436
+    },
+    {
+     "vertices": 393,
+     "triangulos": 460,
+     "pos": 1370596,
+     "nor": 1372956,
+     "uv": 1373744,
+     "hueso": 1375316,
+     "peso": 1376888,
+     "indices": 1378460
+    }
+   ],
+   "altura": 1.73
+  },
+  {
+   "nombre": "chica",
+   "descripcion": "Chica de remera verde y jean claro",
+   "capa": 8,
+   "textura": "gente/chica.webp",
+   "metrosPorCiclo": 1.597,
+   "huesos": 52,
+   "escalaT": 2.238133214687556,
+   "rot": 1381220,
+   "tras": 1446116,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2516,
+     "pos": 1494788,
+     "nor": 1504988,
+     "uv": 1508388,
+     "hueso": 1515188,
+     "peso": 1521988,
+     "indices": 1528788
+    },
+    {
+     "vertices": 395,
+     "triangulos": 490,
+     "pos": 1543884,
+     "nor": 1546256,
+     "uv": 1547048,
+     "hueso": 1548628,
+     "peso": 1550208,
+     "indices": 1551788
+    }
+   ],
+   "altura": 1.75
+  },
+  {
+   "nombre": "secretaria",
+   "descripcion": "Mujer de sweater blanco y pollera de jean",
+   "capa": 9,
+   "textura": "gente/secretaria.webp",
+   "metrosPorCiclo": 1.597,
+   "huesos": 52,
+   "escalaT": 2.2762849632586857,
+   "rot": 1554728,
+   "tras": 1619624,
+   "lods": [
+    {
+     "vertices": 1700,
+     "triangulos": 2345,
+     "pos": 1668296,
+     "nor": 1678496,
+     "uv": 1681896,
+     "hueso": 1688696,
+     "peso": 1695496,
+     "indices": 1702296
+    },
+    {
+     "vertices": 394,
+     "triangulos": 495,
+     "pos": 1716368,
+     "nor": 1718732,
+     "uv": 1719520,
+     "hueso": 1721096,
+     "peso": 1722672,
+     "indices": 1724248
+    }
+   ],
+   "altura": 1.73
+  }
+ ]
+}

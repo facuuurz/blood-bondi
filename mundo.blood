@@ -1,0 +1,157 @@
+/// Consultas sobre el mapa: calles, semáforos, cordones y paredes.
+namespace bondi
+
+/// Punto de la línea quebrada que va de `p0` a `p0 + pn`, a `s` metros del comienzo. En z devuelve el rumbo.
+fn along_curve(pts: [Pt], p0: u32, pn: u32, s: f32) -> V3 {
+    let lo = p0
+    let hi = p0 + pn - 1
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2
+        if pts[mid].s <= s { lo = mid } else { hi = mid }
+    }
+    let p = pts[lo]
+    let q = pts[hi]
+    let l = max(q.s - p.s, 0.001)
+    let t = clamp((s - p.s) / l, 0.0, 1.0)
+    V3 { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: atan2(q.y - p.y, q.x - p.x) }
+}
+
+/// Punto del recorrido a `s` metros del comienzo, con rumbo suavizado.
+fn trail(g: G, s: f32) -> V3 {
+    let n = g.count[N_ROUTE]
+    let p = along_curve(g.route, 0, n, s)
+    let a = along_curve(g.route, 0, n, max(s - 1.5, 0.0))
+    let b = along_curve(g.route, 0, n, s + 1.5)
+    if hypot(b.x - a.x, b.y - a.y) > 0.2 { p.z = atan2(b.y - a.y, b.x - a.x) }
+    p
+}
+
+/// Avance del colectivo sobre el recorrido. Busca cerca de donde estaba y devuelve cuánto se alejó.
+fn track(mut g: G) -> f32 {
+    let n = g.count[N_ROUTE]
+    let best: f32 = 1000000.0
+    let at = g.along
+    for k in 0..(n - 1) {
+        let p = g.route[k]
+        let q = g.route[k + 1]
+        if q.s < g.along - 60.0 || p.s > g.along + 90.0 { continue }
+        let dx = q.x - p.x
+        let dy = q.y - p.y
+        let l = max(dx * dx + dy * dy, 0.0001)
+        let t = clamp(((g.bx - p.x) * dx + (g.by - p.y) * dy) / l, 0.0, 1.0)
+        let d = hypot(g.bx - p.x - dx * t, g.by - p.y - dy * t) + abs(p.s - g.along) * 0.04
+        if d < best {
+            best = d
+            at = p.s + (q.s - p.s) * t
+        }
+    }
+    g.along = at
+    let p = trail(g, at)
+    hypot(p.x - g.bx, p.y - g.by)
+}
+
+/// Semáforo del nodo `n` para el grupo `grp`: 2 verde, 1 amarillo, 0 rojo.
+fn signal(g: G, n: u32, grp: u32) -> u32 {
+    let p = g.clock + g.nodes[n].ph
+    p -= floor(p / 30.0) * 30.0
+    if grp == 1 { p += if p < 15.0 { 15.0 } else { -15.0 } }
+    if p < 11.6 { 2 } else if p < 13.8 { 1 } else { 0 }
+}
+
+/// Cantidad de carriles que van en el sentido `dir`.
+fn lanes(e: Edge, dir: u32) -> u32 {
+    if e.m == 1 {
+        if dir == 0 { std.num.max(e.c, 1) } else { 0 }
+    } else {
+        std.num.max(e.c / 2, 1)
+    }
+}
+
+/// Punto sobre la cuadra `e` andando en sentido `dir` (0 de a hacia b), por el carril `k`, a `s` metros.
+fn on_edge(g: G, e: Edge, dir: u32, k: u32, s: f32) -> V3 {
+    let n = lanes(e, dir).to_f32()
+    let p = along_curve(g.epts, e.p0, e.pn, if dir == 0 { s } else { e.len - s })
+    let a = if dir == 0 { p.z } else { p.z + PI }
+    let o = if e.m == 1 { (k.to_f32() + 0.5) * e.w / n - e.w * 0.5 } else { (k.to_f32() + 0.5) * e.w * 0.5 / n }
+    V3 { x: p.x - sin(a) * o, y: p.y + cos(a) * o, z: a }
+}
+
+fn node_end(e: Edge, dir: u32) -> u32 { if dir == 0 { e.b } else { e.a } }
+
+fn node_start(e: Edge, dir: u32) -> u32 { if dir == 0 { e.a } else { e.b } }
+
+/// Metros desde el nodo de salida donde termina el tramo recto y empieza el cruce.
+fn stop_at(g: G, e: Edge, dir: u32) -> f32 {
+    let n = g.nodes[node_end(e, dir)]
+    max(e.len - n.r - (if n.sem == 1 { 4.8 } else { 1.0 }), e.len * 0.5)
+}
+
+fn start_at(g: G, e: Edge, dir: u32) -> f32 {
+    let n = g.nodes[node_start(e, dir)]
+    min(n.r + 1.0, e.len * 0.5)
+}
+
+/// Vecindad: guarda qué cuadras, cordones y lugares para estacionar quedan cerca del colectivo.
+fn look_around(mut g: G) {
+    g.neare = 0
+    for i in 0..g.count[N_EDGES] {
+        let e = g.edges[i]
+        let p = g.epts[e.p0 + e.pn / 2]
+        let q = g.epts[e.p0]
+        if (hypot(p.x - g.bx, p.y - g.by) < 230.0 || hypot(q.x - g.bx, q.y - g.by) < 200.0) && g.neare < NEAR {
+            g.ne[g.neare] = i
+            g.neare += 1
+        }
+    }
+    g.nearc = 0
+    for i in 0..g.count[N_CURBS] {
+        let p = g.cpts[g.curb0[i]]
+        let q = g.cpts[(g.curb0[i] + g.curb0[i + 1]) / 2]
+        if (hypot(p.x - g.bx, p.y - g.by) < 170.0 || hypot(q.x - g.bx, q.y - g.by) < 170.0) && g.nearc < NEAR {
+            g.nc[g.nearc] = i
+            g.nearc += 1
+        }
+    }
+    g.nears = 0
+    for i in 0..g.count[N_SLOTS] {
+        if hypot(g.slots[i].x - g.bx, g.slots[i].y - g.by) < 125.0 && g.nears < NEAR {
+            g.ns[g.nears] = i
+            g.nears += 1
+        }
+    }
+}
+
+/// Celda de la grilla de paredes; devuelve un número grande si cae afuera del mapa.
+fn cell(g: G, x: f32, y: f32) -> u32 {
+    let i = floor((x - g.dims[0]) / g.dims[2])
+    let j = floor((y - g.dims[1]) / g.dims[2])
+    if i < 0.0 || j < 0.0 || i >= g.dims[3] || j >= g.dims[4] { return 999999 }
+    (j * g.dims[3] + i).to_u32()
+}
+
+/// Distancia con signo al cordón más cercano: positiva arriba de la vereda, negativa en la calle.
+fn kerb(g: G, x: f32, y: f32) -> f32 {
+    let best: f32 = 9.0
+    let sgn: f32 = -1.0
+    let c = cell(g, x, y)
+    if c == 999999 { return -9.0 }
+    for q in g.cell0[c]..g.cell0[c + 1] {
+        let it = g.items[q]
+        if it & POST != 0 { continue }
+        let w = g.segs[it]
+        if w.k != 1 { continue }
+        let dx = w.x2 - w.x1
+        let dy = w.y2 - w.y1
+        let l = max(dx * dx + dy * dy, 0.0001)
+        let t = clamp(((x - w.x1) * dx + (y - w.y1) * dy) / l, 0.0, 1.0)
+        let px = x - w.x1 - dx * t
+        let py = y - w.y1 - dy * t
+        let d = hypot(px, py)
+        if d < best {
+            best = d
+            // La vereda queda a la izquierda, que con el eje y al sur es (dy, -dx).
+            sgn = if px * dy - py * dx > 0.0 { 1.0 } else { -1.0 }
+        }
+    }
+    best * sgn
+}
