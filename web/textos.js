@@ -122,7 +122,7 @@ const GROSERAS = {
   16: ['¡Qué pedo que tienen estos!', 'Yo laburando y estos en pedo, la puta madre.'],
   17: ['Llueve como la puta madre.', 'Me cagué mojando, tengo las medias hechas sopa.'],
   18: ['¡Metete la bocina en el orto!', '¡Pará con la bocina, la puta que te parió!', '¡Me rompiste los huevos con esa bocina!'],
-  21: ['¡Andate a cagar, amargo!', '¡Metete el boleto en el culo!', '¡Ojalá se te rompa esta mierda!'],
+  21: ['¡Andate a cagar, amargo!', '¡Metete el boleto en el culo!', '¡Ojalá se te rompa esta mierda!', '¡Andá a cagar, ortiva!', '¡La concha de tu madre, son tres cuadras!', '¡Por un boleto de mierda me dejás a pata!', '¡Sos un garca, la puta que te parió!', '¡Metete el bondi en el orto, pelotudo!', '¡Rata inmunda, hijo de puta!', '¡Ojalá pinches las cuatro gomas, sorete!'],
   22: ['¡Bien, carajo, así se hace!'],
   23: ['¡Yo pagué, la puta madre, que pague él también!', '¡Siempre los mismos vivos de mierda!'],
   26: ['¿Desvío? ¡La concha de la lora!', '¡Uh, no, la puta madre, no llego más!'],
@@ -130,7 +130,9 @@ const GROSERAS = {
   30: ['¡Te voy a cagar a trompadas, sorete!', '¡Chupame un huevo!', '¡Repetilo, la concha de tu madre!', '¡Soltame, la puta que te parió!', '¡Vos sos un cagón de mierda!'],
   31: ['¡Avanzá, la concha de tu madre!', '¡Poné el guiño, hijo de puta!', '¡Andá a la mierda!', '¡Corré ese auto, sorete!', '¿Qué mirás, gil de goma?', '¡Estacionás como el orto!', '¡La puta madre, hace una hora que estoy acá!', '¡Aprendé a manejar, pedazo de boludo!', '¡No me toqués bocina, pelotudo!', '¡Me tenés las pelotas llenas!'],
 };
-const PORTENO = Object.fromEntries(Object.entries(BASE).map(([k, l]) => [k, [...l, ...(GROSERAS[k] ?? [])]]));
+// Acá no hay frase amable: el que se queda abajo siempre putea.
+const SOLO = new Set([21]);
+const PORTENO = Object.fromEntries(Object.entries(BASE).map(([k, l]) => [k, [...(SOLO.has(+k) ? [] : l), ...(GROSERAS[k] ?? [])]]));
 const FAMILIAR = {
   0: ['¡Despacito, que no somos bolsas de papa!', '¡Eh, chofer, más despacio!', '¡Ay, mi rodilla!', '¡Se me volcó el mate!', '¿Dónde te dieron el registro, en una rifa?', '¡Aflojá, Fangio!', '¡Casi salgo volando!', '¡Agárrense todos!', '¡Frená como la gente, che!', '¡Mi abuela maneja mejor y no tiene auto!'],
   1: ['¡Mirá lo que me hiciste!', '¡Uy, recién lo había lavado!', '¡Recién lo terminé de pagar!', '¿Pero no me viste?', '¡Andá a manejar un triciclo!', '¡Ay, mi autito!', '¡Me dejaste el auto como un acordeón!', '¡Mirá para adelante!', '¡Qué desastre, che!', '¡Aprendé a manejar!', '¡Colectivero tenías que ser!', '¿Y ahora quién me paga esto?'],

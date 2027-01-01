@@ -93,7 +93,9 @@ function luzEnPantalla(h, l) {
 }
 /** Alguien subió sin pagar: el chofer decide. */
 function colado(h) { const e = $('colado'), va = h[120] > 0; if (e.hidden === va) { e.hidden = !va; if (va) { S.festejo('tic'); lector(t('coladoT')); } } if (va) $('cBarra').style.transform = `scaleX(${Math.min(1, h[121] / 11)})`; }
-const decidir = v => { if (jugando && hud()[120] > 0) { E.fare(G, v); avisar(t(v ? 'coladoSi' : 'coladoNo'), 1600); } };
+const decidir = v => { if (jugando && hud()[120] > 0) { const q = hud()[122]; E.fare(G, v);
+  // El que se queda abajo se despacha otra vez desde la vereda.
+  if (!v) setTimeout(() => { if (!jugando) return; const h = hud(); let b = -1; for (let k = 0; k < 6; k++) if (h[44 + k * 8] === 21) b = 40 + k * 8; if (b > 0 && Math.hypot(h[b] - h[31], h[b + 1] - h[32]) < 40) E.remark(G, 21, h[b], h[b + 1], 2.3, 0, q); }, 2900); avisar(t(v ? 'coladoSi' : 'coladoNo'), 1600); } };
 $('cSi').onclick = e => { decidir(1); e.currentTarget.blur(); }; $('cNo').onclick = e => { decidir(0); e.currentTarget.blur(); };
 
 // ── La calle viva ──
