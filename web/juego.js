@@ -46,7 +46,7 @@ function dibujarGlobos(h, W, H) {
     if (h[b + 6]) { x = W / 2 + (k % 2 ? 1 : -1) * W * .12; y = H * (cam === 0 ? .30 : .26) + adentro++ * (hh + 8); }
     else { const p = [h[b], h[b + 2] + .6, h[b + 1]], c = [0, 1, 3].map(r => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r]); if (c[2] > .5) { x = (c[0] / c[2] * .5 + .5) * W; y = (.5 - c[1] / c[2] * .5) * H - hh - 10; } else { x = c[0] > 0 ? W * .16 : W * .84; y = H * .46; } }
     x = Math.max(8, Math.min(W - w - 8, x - w / 2)); y = Math.max(8, y); for (const c of cajas) if (c.width && x < c.right + 8 && x + w > c.left - 8 && y < c.bottom + 8) y = c.bottom + 10; y = Math.min(piso - hh - 10, y);
-    const s = Math.min(1, ((h[b + 4] === 24 ? 8 : 2.9) - vida) * 9) * Math.min(1, vida * 6); d.style.transform = `translate(${x}px,${y}px) scale(${s.toFixed(3)})`;
+    const s = Math.min(1, ((h[b + 4] === 24 ? 12 : 2.9) - vida) * 9) * Math.min(1, vida * 6); d.style.transform = `translate(${x}px,${y}px) scale(${s.toFixed(3)})`;
   }
 }
 

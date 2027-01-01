@@ -49,7 +49,7 @@ fn tell(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool, w
     g.hud[k] = x
     g.hud[k + 1] = y
     g.hud[k + 2] = z
-    g.hud[k + 3] = if kind == 24 { 8.0 } else { 2.9 }
+    g.hud[k + 3] = if kind == 24 { 12.0 } else { 2.9 }
     g.hud[k + 4] = kind.to_f32()
     // Las tres últimas cifras eligen la frase; las de adelante dicen quién habla.
     g.hud[k + 5] = floor(rand(mut g) * 1000.0) + who.to_f32() * 1000.0
@@ -654,8 +654,8 @@ fn company(mut g: G) {
             let was = g.vendt
             g.vendt += DT
             if was < 2.5 && g.vendt >= 2.5 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
-            if was < 13.0 && g.vendt >= 13.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
-            if was < 17.0 && g.vendt >= 17.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
+            if was < 15.5 && g.vendt >= 15.5 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
+            if was < 19.0 && g.vendt >= 19.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
             if was < 26.0 && g.vendt >= 26.0 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
         } else if p.st == NOBODY || p.st == STROLL {
             g.vend = 999
