@@ -13,18 +13,27 @@ Manejás un colectivo por calles reales de Buenos Aires. La lógica está hecha 
 
 Abrí http://localhost:8000. Ya viene compilado. Se puede elegir la calidad en Ajustes o con `?calidad=baja`, `media`, `alta` o `ultra`.
 
-## Qué trae la versión 2.0
+## Qué trae la versión 2.1
+
+- **La calle viva**: obras con pozos, caños o asfalto nuevo, choques, motos caídas, peleas y marchas. Cada tanto una calle está cortada y el recorrido cambia, con desvío marcado en el mapa. No pasa siempre ni en el mismo lugar.
+- **Arriba del colectivo**: gente que sube sin pagar y vos decidís (E o Q), inspectores, vendedores ambulantes y pasajeros que comentan lo que ven.
+- **Voces argentinas**: cada frase tiene una grabación de mujer y una de varón. Para usar voces propias, reemplazá los archivos de `web/voces`.
+- **Barrio**: fachadas nuevas, bares con mesas afuera, boliches de noche, lotes completos y muebles de vereda en su lugar, que se pueden chocar.
+- **Semáforos**: miran a quien maneja, se leen de lejos y el tablero dice si conviene cruzar o frenar.
+- **Menú**: primero se elige el recorrido; después se ve su mapa y se elige modo, hora y clima.
+
+## Qué trajo la versión 2.0
 
 - **Clima y hora**: despejado, lluvia o niebla, de día, al atardecer o de noche, en los cuatro ramales. Con lluvia el colectivo frena menos y patina.
 - **Rendimiento**: menos de la mitad de las órdenes de dibujo por cuadro, movimiento parejo en monitores de 120 y 144 Hz y resolución que se ajusta sola. En Ajustes, Gráficos, se puede mostrar un medidor.
 - **Animaciones**: la gente pasa de una pose a otra sin saltos y camina hasta el asiento, los autos giran las ruedas y cabecean al frenar, y la cámara viaja entre vistas.
 - **Modos**: Recorrido, Hora pico y Paseo, más un desafío del día igual para todos.
 - **Puntos**: paradas perfectas, cruces en verde, pasadas finitas y manejo suave alargan la racha. Hay objetivos, estrellas, logros y libreas.
-- **Controles**: teclado reasignable, joystick, volante táctil, botones o inclinación. También modo foto y cuatro cámaras.
+- **Controles**: teclado reasignable, joystick, volante táctil, botones o inclinación. También modo foto y tres cámaras.
 - **Accesibilidad**: lenguaje familiar sin malas palabras, ayudas de manejo, texto grande, alto contraste, colores de guía y velocidad reducida. La interfaz está en castellano y en inglés.
 - **Sin conexión**: se instala como aplicación y, después de la primera carga, anda sin internet.
 
-Los récords y los ajustes quedan en el navegador. El juego no manda datos a ningún lado. El encargo completo de esta versión está en `docs/PROMPT-V2.md`.
+Los récords y los ajustes quedan en el navegador. El juego no manda datos a ningún lado. El encargo completo de esta versión está en `docs/PROMPT-V2.md` y el de la 2.1, en `docs/PROMPT-V2.1.md`.
 
 ## Qué hace cada archivo
 
@@ -38,10 +47,12 @@ Los récords y los ajustes quedan en el navegador. El juego no manda datos a nin
 - `web/clima.js`: lluvia, halos, haz de los faros, marcas de frenada y palomas.
 - `web/fusion.js`: une piezas para mandar menos órdenes de dibujo.
 - `web/juego.js`: carga, menús, tablero, cámaras y ritmo del juego.
+- `web/sucesos.js`: decide qué pasa en la calle en cada viaje. `web/escena.js`: lo dibuja.
 - `web/memoria.js`: cómo está armada la memoria que comparten la página y Blood, y los modos de juego.
 - `web/controles.js`, `web/sonido.js`, `web/ajustes.js`, `web/progreso.js`: lo que dice cada nombre.
 - `web/textos.js`: la interfaz en los dos idiomas y las frases, en `PORTENO` y `FAMILIAR`.
 - `web/sw.js`: guarda el juego para usarlo sin conexión. Si cambiás algo en `web/datos`, cambiá también `VERSION`.
+- `herramientas/arreglar_mapa.py`, `fachadas.py` y `voces.py`: arman los datos del mapa, las fachadas y las voces.
 - `empaquetar.py`: pasa el mapa en JSON al formato que lee Blood. Los JSON de origen no están en el repo; los datos ya empaquetados, sí.
 
 ## Compilar

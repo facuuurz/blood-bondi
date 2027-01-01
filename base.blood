@@ -9,7 +9,8 @@ const PI: f32 = 3.141_592_7
 const DT: f32 = 0.016_666_668
 
 const PEOPLE: u32 = 190
-const CARS: u32 = 96
+const CARS: u32 = 150
+const PROPS: u32 = 6000
 const PARTS: u32 = 160
 const NEAR: u32 = 400
 const VERTS: u32 = 260000
@@ -23,6 +24,8 @@ const LEAVING: u32 = 3
 const WAITING: u32 = 4
 const BOARDING: u32 = 5
 const STROLL: u32 = 6
+// Subió sin pagar y espera que el chofer decida.
+const DODGER: u32 = 7
 
 // Estados de un vehículo.
 const GONE: u32 = 0
@@ -154,6 +157,16 @@ pub struct Car {
 @derive(Copy)
 pub struct Part { t: f32, life: f32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, r: f32, col: u32 }
 
+/// Algo suelto en la calle. `mass` 0 sale volando, 1 se arrastra, 2 no se mueve. `st` 0 quieto, 1 en movimiento.
+@repr(C)
+@derive(Copy)
+pub struct Prop { x: f32, y: f32, a: f32, r: f32, mass: u32, st: u32, z: f32, vx: f32, vy: f32, vz: f32, tilt: f32, w: f32 }
+
+/// Un obstáculo de un suceso, para que los autos lo esquiven.
+@repr(C)
+@derive(Copy)
+pub struct Obst { x: f32, y: f32, r: f32 }
+
 @repr(C)
 pub struct G {
     // El mapa. La página llena estos arreglos; el orden y los tamaños están también en mapa.js.
@@ -182,9 +195,14 @@ pub struct G {
     // Lo que lee la página.
     hud: [f32; 256]
     inst: [f32; 1900]
-    cars: [Car; 96]
+    cars: [Car; 150]
     parts: [Part; 160]
     lamp: [u32; 4000]
+    // Cosas sueltas de la calle y datos de los sucesos; los llena la página.
+    props: [Prop; 6000]
+    obst: [Obst; 48]
+    shut: [u32; 8]
+    ask: [f32; 16]
     v: [Vert; 260000]
     // Lo demás es interno.
     n: u32
@@ -254,6 +272,17 @@ pub struct G {
     rest: f32
     peak: f32
     soft: f32
+    // Vida a bordo.
+    vend: u32
+    vendt: f32
+    vendx: f32
+    dodge: u32
+    dodget: f32
+    freeriders: u32
+    hornt: f32
+    nearp: u32
+    np: [u32; 400]
+    shift: [f32; 150]
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.

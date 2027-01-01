@@ -58,6 +58,14 @@ fn signal(g: G, n: u32, grp: u32) -> u32 {
     if p < 11.6 { 2 } else if p < 13.8 { 1 } else { 0 }
 }
 
+/// Segundos que le quedan a la luz que está prendida.
+fn signal_left(g: G, n: u32, grp: u32) -> f32 {
+    let p = g.clock + g.nodes[n].ph
+    p -= floor(p / 30.0) * 30.0
+    if grp == 1 { p += if p < 15.0 { 15.0 } else { -15.0 } }
+    if p < 11.6 { 11.6 - p } else if p < 13.8 { 13.8 - p } else { 30.0 - p }
+}
+
 /// Cantidad de carriles que van en el sentido `dir`.
 fn lanes(e: Edge, dir: u32) -> u32 {
     if e.m == 1 {
@@ -114,9 +122,17 @@ fn look_around(mut g: G) {
     }
     g.nears = 0
     for i in 0..g.count[N_SLOTS] {
-        if hypot(g.slots[i].x - g.bx, g.slots[i].y - g.by) < 125.0 && g.nears < NEAR {
+        if hypot(g.slots[i].x - g.bx, g.slots[i].y - g.by) < 190.0 && g.nears < NEAR {
             g.ns[g.nears] = i
             g.nears += 1
+        }
+    }
+    g.nearp = 0
+    for i in 0..std.num.min(g.ask[8].to_u32(), PROPS) {
+        let p = g.props[i]
+        if (hypot(p.x - g.bx, p.y - g.by) < 45.0 || p.st == 1) && g.nearp < NEAR {
+            g.np[g.nearp] = i
+            g.nearp += 1
         }
     }
 }

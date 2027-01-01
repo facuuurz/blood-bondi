@@ -51,6 +51,12 @@ fn clear_spot(g: G, x: f32, y: f32, r: f32) -> bool {
     true
 }
 
+/// Cuadra cortada por una obra o una marcha.
+fn closed(g: G, id: u32) -> bool {
+    for k in 0..8u32 { if g.shut[k] == id + 1 { return true } }
+    false
+}
+
 /// Pone un auto andando en alguna cuadra cercana.
 fn enter(mut g: G, i: u32, from: f32) {
     if g.neare == 0 { return }
@@ -67,7 +73,10 @@ fn enter(mut g: G, i: u32, from: f32) {
     let s = s0 + rand(mut g) * (s1 - s0)
     let p = on_edge(g, e, dir, lane, s)
     let d = hypot(p.x - g.bx, p.y - g.by)
-    if d < from || d > 225.0 || !clear_spot(g, p.x, p.y, 9.5) { return }
+    // Nunca a la vista: atrás de la cámara o bien lejos.
+    if d < from || d > 235.0 || (g.clock >= 0.0 && seen(g, p.x, p.y, 185.0)) || !clear_spot(g, p.x, p.y, 9.5) || closed(g, id) { return }
+    for k in 0..48u32 { if g.obst[k].r > 0.0 && hypot(g.obst[k].x - p.x, g.obst[k].y - p.y) < 11.0 { return } }
+    g.shift[i] = 0.0
     let kind = pick_kind(mut g)
     if kind == 7 && e.w < 9.0 { kind = 2 }
     let c = blank()
@@ -92,13 +101,14 @@ fn park(mut g: G) {
     for i in 0..CARS {
         if g.cars[i].st == PARKED { busy += 1 }
     }
-    if busy >= std.num.min(44, CARS - std.num.min(g.flow, 90)) { return }
+    if busy >= 78 { return }
     for tries in 0..6u32 {
         if g.nears == 0 { return }
         let id = g.ns[pick(mut g, g.nears)]
         if g.used[id] != 0 { continue }
         let q = g.slots[id]
         if hash(id.to_i32(), 3, 5) % 100 > 82 { continue }
+        if g.clock >= 0.0 && seen(g, q.x, q.y, 165.0) { continue }
         for i in 0..CARS {
             if g.cars[i].st != GONE { continue }
             let c = blank()
@@ -135,7 +145,7 @@ fn choose_way(mut g: G, i: u32) -> bool {
         let code = g.outs[from + k]
         let id = code >> 1
         let dir = code & 1
-        if id == c.e { continue }
+        if id == c.e || closed(g, id) { continue }
         let o = g.edges[id]
         let ln = lanes(o, dir)
         if ln == 0 || o.len < 4.0 { continue }
@@ -221,7 +231,26 @@ fn drive(mut g: G, i: u32, speed: f32) {
         want = min(want, if bend > 6.0 { 4.6 } else if bend > 2.5 { 6.5 } else { 10.0 })
     }
     // Lo que tiene adelante. Si está trabado hace rato, pasa igual.
-    let ghost = c.stuck > 9.0
+    let ghost = c.stuck > 8.0
+    // Obras y choques: se corre de costado para pasar.
+    let aside: f32 = 0.0
+    for k in 0..48u32 {
+        let o = g.obst[k]
+        if o.r <= 0.0 { continue }
+        let bx = o.x - c.x
+        let by = o.y - c.y
+        let f = bx * ux + by * uy
+        if f < -6.0 || f > 30.0 { continue }
+        // Contra el carril, sin contar lo que ya se corrió.
+        let s = -bx * uy + by * ux + g.shift[i]
+        let need = o.r + halfwide(c.kind) + 0.45
+        if abs(s) < need {
+            let go = if s >= 0.0 { s - need } else { s + need }
+            if abs(go) > abs(aside) { aside = go }
+        }
+    }
+    g.shift[i] += clamp(aside - g.shift[i], -DT * (0.3 + c.v * 0.34), DT * (0.3 + c.v * 0.34))
+    if abs(aside - g.shift[i]) > 0.5 { want = min(want, 3.2) } else if abs(aside) > 0.1 { want = min(want, 5.5) }
     for k in -1..2i32 {
         let bx = g.bx + g.ca * k.to_f32() * 4.2 - c.x
         let by = g.by + g.sa * k.to_f32() * 4.2 - c.y
@@ -250,6 +279,8 @@ fn drive(mut g: G, i: u32, speed: f32) {
             let span = halfwide(c.kind) + halfwide(o.kind) * (1.0 - tilt) + ol * tilt * 0.8 + 0.15
             let deep = ol * (1.0 - tilt) + halfwide(o.kind) * tilt
             if f > 0.0 && s < span && f < nose + deep + 2.0 + c.v * 0.95 {
+                // Dos que se cruzan y se esperan: a los cuatro segundos pasa uno.
+                if tilt > 0.45 && c.stuck > 4.0 && i < k { continue }
                 // En un cruce tiene prioridad el que ya está adentro.
                 if tilt > 0.6 && o.st == DRIVING && (c.turning > o.turning || (c.turning == o.turning && i < k)) { continue }
                 want = min(want, max((f - nose - deep - 1.3) * 0.7, 0.0))
@@ -267,8 +298,12 @@ fn drive(mut g: G, i: u32, speed: f32) {
     if c.turning == 0 {
         let p = on_edge(g, e, c.dir, c.lane, c.s)
         // Se acomoda de a poco al carril, sin saltos.
-        c.x += (p.x - c.x) * 0.35
-        c.y += (p.y - c.y) * 0.35
+        p.x -= sin(p.z) * g.shift[i]
+        p.y += cos(p.z) * g.shift[i]
+        let gap = hypot(p.x - c.x, p.y - c.y)
+        let ease: f32 = if gap > 0.6 { min(0.35, (c.v * 1.3 + 1.0) * DT / gap) } else { 0.35 }
+        c.x += (p.x - c.x) * ease
+        c.y += (p.y - c.y) * ease
         c.a += turn(p.z - c.a) * 0.18
         if c.s >= stop_at(g, e, c.dir) - nose * 0.4 {
             g.cars[i] = c
@@ -300,6 +335,32 @@ fn drive(mut g: G, i: u32, speed: f32) {
     g.cars[i] = c
 }
 
+/// Vuelve al carril un auto chocado: busca en su cuadra el punto más cercano.
+fn resume(mut g: G, i: u32) {
+    let c = g.cars[i]
+    let e = g.edges[c.e]
+    if e.len < 8.0 || lanes(e, c.dir) == 0 { return }
+    let best: f32 = 1000.0
+    let at: f32 = 0.0
+    for k in 0..40u32 {
+        let s = e.len * k.to_f32() / 40.0
+        let p = on_edge(g, e, c.dir, c.lane, s)
+        let d = hypot(p.x - c.x, p.y - c.y)
+        if d < best {
+            best = d
+            at = s
+        }
+    }
+    if best > 9.0 || at > stop_at(g, e, c.dir) - 3.0 { return }
+    c.st = DRIVING
+    c.turning = 0
+    c.s = at + 1.0
+    c.v = 0.0
+    c.stuck = 0.0
+    c.t = 0.0
+    g.cars[i] = c
+}
+
 fn traffic(mut g: G) {
     let speed = hypot(g.vx, g.vy)
     let moving: u32 = 0
@@ -321,12 +382,15 @@ fn traffic(mut g: G) {
                 puff(mut g, c.x + cos(c.a) * 1.6, c.y + sin(c.a) * 1.6, 1.0, 0.2, -0.2, up, 0.4, 1.8, 0xb8b2bb)
             }
             g.cars[i] = c
+            // Después del golpe, si puede, sigue viaje.
+            if c.t > 9.0 && hypot(c.vx, c.vy) < 0.3 && c.slot == 999999 && hypot(c.x - g.bx, c.y - g.by) > 9.0 { resume(mut g, i) }
         }
         let q = g.cars[i]
         if q.st == GONE { continue }
         let far = hypot(q.x - g.bx, q.y - g.by)
-        let limit: f32 = if q.st == PARKED { 140.0 } else { 240.0 }
-        if far > limit || (q.st == DRIVING && q.stuck > 22.0 && far > 45.0) || (q.st == LOOSE && q.t > 25.0 && (far > 45.0 || q.t > 45.0 || (q.x - g.bx) * g.ca + (q.y - g.by) * g.sa < -9.0)) {
+        let limit: f32 = if q.st == PARKED { 205.0 } else { 250.0 }
+        let hidden = !seen(g, q.x, q.y, 170.0)
+        if far > limit || (q.st == DRIVING && q.stuck > 12.0 && hidden) || (q.st == LOOSE && q.t > 12.0 && hidden) {
             if q.slot != 999999 && q.st == PARKED { g.used[q.slot] = 0 }
             g.cars[i].st = GONE
         }
@@ -334,7 +398,7 @@ fn traffic(mut g: G) {
     if moving < g.flow {
         for i in 0..CARS {
             if g.cars[i].st == GONE {
-                enter(mut g, i, 105.0)
+                enter(mut g, i, 60.0)
                 break
             }
         }

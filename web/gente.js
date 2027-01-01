@@ -16,7 +16,7 @@ vec3 norAhora(){ vec3 n=norClip(anim); return normalize(anim2.w>.002?mix(n,norCl
 `;
 const giro = x => x - Math.round(x / (2 * Math.PI)) * 2 * Math.PI, CAMINA = 0, SENTADO = 2, suave = k => k * k * (3 - 2 * k);
 export function armarGente(mot, T) {
-  const j = mot.gj, W = 2048, MAX = 90, tipos = [];
+  const j = mot.gj, W = 2048, MAX = 150, tipos = [];
   const tex = (a, n, fmt, tipo, inf) => { const h = Math.ceil(n / W), k = fmt === T.RGBAIntegerFormat ? 4 : 2, d = new a.constructor(W * h * k); d.set(a); const t = new T.DataTexture(d, W, h, fmt, tipo); t.internalFormat = inf; t.needsUpdate = true; return t; };
   j.personas.forEach((p, pi) => {
     tipos.push([0, 1].map(l => {
@@ -31,13 +31,13 @@ export function armarGente(mot, T) {
   });
   const clips = j.clips, M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), e = new T.Vector3();
   // Lo que se recuerda de cada persona entre un cuadro y el otro.
-  const E = Array.from({ length: 200 }, () => ({ c: -9, quien: -1, f: 0, l: 0, y: 0, ad: false, rot: 0, clip: 1, fase: 0, clipA: 1, faseA: 0, peso: 0, tr: null })); let cuadro = 0;
+  const E = Array.from({ length: 960 }, () => ({ c: -9, quien: -1, f: 0, l: 0, y: 0, ad: false, rot: 0, clip: 1, fase: 0, clipA: 1, faseA: 0, peso: 0, tr: null })); let cuadro = 0;
   /** Camino por adentro del colectivo, en metros desde el centro: adelante y al costado. */
   const camino = (s, f, l, sentado) => { const p = [[s.f, s.l]]; if (s.l > 1.3 && l < 1.3) p.push([4.45, .85]); if (sentado) { p.push([Math.min(p.at(-1)[0], 4), .05], [f, .05]); } p.push([f, l]); let L = 0; const t = [0]; for (let i = 1; i < p.length; i++) t.push(L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, t, L, d: 0 }; };
   return { estado: E, olvidar() { for (const s of E) s.c = -9; }, poner(inst, n, h, dt) {
     for (const t of tipos) for (const l of t) l.n = 0; const c = mot.cam.position, ca = Math.cos(h[34]), sa = Math.sin(h[34]), anda = dt > 0; if (anda) cuadro++;
     for (let i = 0; i < n; i++) {
-      const o = i * 10, id = inst[o + 6] / 16 | 0, quien = inst[o + 6] % 16, s = E[id] ?? E[199], dx = inst[o] - h[31], dy = inst[o + 1] - h[32], F = dx * ca + dy * sa, L = -dx * sa + dy * ca, Y = inst[o + 2], ad = Y > .6 && Math.abs(F) < 6 && Math.abs(L) < 1.5; let clip = inst[o + 4] | 0, fase = Math.max(0, inst[o + 5]) * 20, x = inst[o], z = inst[o + 1], y = Y, rot = inst[o + 3];
+      const o = i * 10, id = inst[o + 6] / 16 | 0, quien = inst[o + 6] % 16, s = E[id] ?? E[959], dx = inst[o] - h[31], dy = inst[o + 1] - h[32], F = dx * ca + dy * sa, L = -dx * sa + dy * ca, Y = inst[o + 2], ad = Y > .6 && Math.abs(F) < 6 && Math.abs(L) < 1.5; let clip = inst[o + 4] | 0, fase = Math.max(0, inst[o + 5]) * 20, x = inst[o], z = inst[o + 1], y = Y, rot = inst[o + 3];
       const nuevo = s.c < cuadro - 1 || s.quien !== quien; if (nuevo) Object.assign(s, { rot: ad ? rot - h[34] : rot, clip, peso: 0, tr: null, quien });
       else if (anda) {
         // Cuando la lógica lo cambia de lugar de golpe (sube, se sienta, baja), camina hasta ahí.

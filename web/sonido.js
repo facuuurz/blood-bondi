@@ -1,7 +1,8 @@
 // Todo el sonido, sintetizado en el momento: motor, calle, lluvia, golpes, voces y tres radios con música propia.
 import { A, alCambiar } from './ajustes.js';
+import { huella } from './textos.js';
 let ac, canal = {}, mudo = false, m = null, ruidoB, pique = 0, paso = 0, cambio = 0, aire = 0, guino = 0, escobilla = 0, vAntes = 0, ult = {}, vivo = false;
-const VOL = { motor: 'vMotor', efectos: 'vEfectos', radio: 'vRadio' };
+const VOL = { motor: 'vMotor', efectos: 'vEfectos', radio: 'vRadio', voces: 'vVoces' };
 export const EMISORAS = ['cumbia', 'tango', 'rock', 'apagada'];
 
 export function prender() {
@@ -23,12 +24,23 @@ export function prender() {
 export function volumenes() { if (!ac) return; const t = ac.currentTime; canal.general.gain.setTargetAtTime(mudo ? 0 : A.vGeneral, t, .03); for (const k in VOL) canal[k].gain.setTargetAtTime(A[VOL[k]], t, .03); }
 alCambiar(k => { if (k === '*' || /^v[A-Z]|emisora/.test(k)) volumenes(); if (k === 'hablar' && !A.hablar) callar(); });
 export const silenciar = v => { mudo = v; volumenes(); if (v) callar(); }, estaMudo = () => mudo;
-export const dormir = v => { if (ac) v ? ac.suspend() : ac.resume(); if (v) callar(); };
+export const dormir = v => { if (v) { bocina(false); callar(); } if (ac) v ? ac.suspend() : ac.resume(); };
 
-const sale = (c, pan) => { if (!pan || !ac.createStereoPanner) return canal[c]; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(canal[c]); return p; };
+const sale = (c, pan) => { if (c === 'fiesta') return esc.fiesta.g; if (!pan || !ac.createStereoPanner) return canal[c]; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(canal[c]); return p; };
 function nota(f, t, d, v, { tipo = 'triangle', f2, a = .008, c = 'efectos', pan, corte } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0008, t + d); let s = o; if (corte) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = corte; o.connect(q); s = q; } s.connect(g); g.connect(c === 'radio' ? canal.parlante : sale(c, pan)); o.start(t); o.stop(t + d + .02); }
 function soplo(t, d, v, fr, { q = 1, tipo = 'bandpass', c = 'efectos', pan, a = 0 } = {}) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = ruidoB; f.type = tipo; f.frequency.value = fr; f.Q.value = q; if (a) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); } else g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(f); f.connect(g); g.connect(c === 'radio' ? canal.parlante : sale(c, pan)); s.start(t, Math.random()); s.stop(t + d); }
-export const bocina = () => { if (!ac) return; const t = ac.currentTime; for (const f of [185, 233, 277]) nota(f, t, .55, .085, { tipo: 'sawtooth', a: .02, corte: 1700 }); };
+/** Bocina de aire: dos cornetas que arrancan flojas de presión y suenan mientras se aprieta. */
+let corneta = null;
+export function bocina(si = true) {
+  if (!ac || ac.state !== 'running') return; const t = ac.currentTime;
+  if (!si) { if (!corneta) return; const { g, o } = corneta; corneta = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .035); for (const x of o) { x.frequency?.setTargetAtTime(x.frequency.value * .93, t, .05); x.stop(t + .3); } soplo(t, .22, .05, 2600, { q: .6 }); return; } if (corneta) return;
+  const g = ac.createGain(), ws = ac.createWaveShaper(), cu = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; cu[i] = Math.tanh(x * 3.2); } ws.curve = cu; const o = [], f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), mz = ac.createGain(); f1.type = f2.type = 'peaking'; f1.frequency.value = 820; f1.gain.value = 9; f1.Q.value = 1.3; f2.frequency.value = 2100; f2.gain.value = 7; f2.Q.value = 1.6; hp.type = 'highpass'; hp.frequency.value = 190; mz.gain.value = .34;
+  for (const [h, v] of [[233, 1], [294, .9], [349, .75]]) for (const d of [-3, 4]) { const x = ac.createOscillator(), k = ac.createGain(); x.type = 'sawtooth'; x.detune.value = d; x.frequency.setValueAtTime(h * .86, t); x.frequency.exponentialRampToValueAtTime(h, t + .09); k.gain.value = v * .3; x.connect(k); k.connect(mz); x.start(t); o.push(x); }
+  const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 6.3; vg.gain.value = 1.6; vib.connect(vg); o.forEach(x => vg.connect(x.frequency)); vib.start(t); o.push(vib); const s = ac.createBufferSource(), sg = ac.createGain(), sf = ac.createBiquadFilter(); s.buffer = ruidoB; s.loop = true; sf.type = 'bandpass'; sf.frequency.value = 1500; sg.gain.value = .05; s.connect(sf); sf.connect(sg); sg.connect(g); s.start(t); o.push(s);
+  mz.connect(ws); ws.connect(f1); f1.connect(f2); f2.connect(hp); hp.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.30, t + .05); g.gain.setTargetAtTime(.24, t + .08, .1); g.connect(canal.efectos); corneta = { g, o };
+}
+/** El timbre de bajada: la campanilla eléctrica de arriba de la puerta. */
+const timbre = () => { const t = ac.currentTime; for (let i = 0; i < 15; i++) for (const [f, v] of [[1870, .05], [2790, .034], [4310, .016]]) nota(f, t + i * .043, .16, v * (1 - i * .025), { tipo: 'sine', a: .002 }); };
 const bocinazo = pan => { const t = ac.currentTime, f = 330 + Math.random() * 130, n = Math.random() < .4 ? 2 : 1; for (let i = 0; i < n; i++) for (const k of [1, 1.26]) nota(f * k, t + i * .24, n > 1 ? .18 : .5, .05, { tipo: 'sawtooth', pan, corte: 2400 }); };
 export const festejo = k => { if (!ac) return; const t = ac.currentTime, e = { 1: [72, 76, 79, 84], 2: [72, 79], 3: [84], 4: [67, 74], 5: [76, 79], logro: [67, 72, 76, 79, 84], tic: [76] }[k] ?? [72]; e.forEach((n, i) => nota(hz(n), t + i * .075, .26, .07, { tipo: 'triangle' })); };
 
@@ -44,11 +56,29 @@ const TEMAS = {
 };
 function radio() { const T = TEMAS[A.emisora]; if (!T || !A.vRadio) { pique = ac.currentTime + .1; return; } if (pique < ac.currentTime - 1) pique = ac.currentTime + .05; while (pique < ac.currentTime + .25) { T[1](paso, pique); paso++; pique += T[0]; } }
 
-// ── Voces del navegador ──
-let voz = null; const elegir = () => { try { const v = speechSynthesis.getVoices(); voz = v.find(x => /es[-_]AR/i.test(x.lang)) || v.find(x => /es[-_](419|UY|MX|US|CO|CL)/i.test(x.lang)) || v.find(x => /^es/i.test(x.lang)) || null; } catch { } };
-try { elegir(); speechSynthesis.onvoiceschanged = elegir; } catch { }
-const callar = () => { try { speechSynthesis.cancel(); } catch { } };
-export function decir(x, grita) { const v = A.vGeneral * A.vVoces; if (mudo || !A.hablar || !voz || v <= 0) return; try { if (speechSynthesis.speaking) { if (!grita) return; callar(); } const u = new SpeechSynthesisUtterance(x.replace(/[¡¿]/g, '')); u.voice = voz; u.lang = voz.lang; u.rate = grita ? 1.22 : 1.05; u.pitch = .7 + Math.random() * .75; u.volume = Math.min(1, v * (grita ? 1.25 : .9)); speechSynthesis.speak(u); } catch { } }
+// ── Voces grabadas ──
+// Cada frase tiene un archivo en voces/f y otro en voces/m. Para poner una grabación propia, se reemplaza el archivo.
+const MUJERES = new Set([1, 2, 7, 8, 9]), voces = new Map(); let hablando = [];
+const traer = (g, x) => { const k = `${g}/${huella(x)}`; if (!voces.has(k)) { if (voces.size > 140) voces.delete(voces.keys().next().value); voces.set(k, fetch(`voces/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).catch(() => { voces.delete(k); return null; })); } return voces.get(k); };
+const callar = () => { for (const v of hablando) try { v.s.stop(); } catch { } hablando = []; };
+/** Dice una frase con la voz de esa persona. `quien` es el número de personaje, `pan` el costado y `lejos` los metros (0 si es adentro). */
+export async function decir(x, { grita = false, quien = 0, pan = 0, lejos = 0 } = {}) {
+  if (!ac || mudo || !A.hablar || A.vGeneral * A.vVoces <= 0 || lejos > 45) return; const t0 = ac.currentTime; hablando = hablando.filter(v => v.fin > t0); if (hablando.length >= (grita ? 3 : 2)) { if (!grita) return; const v = hablando.shift(); try { v.s.stop(); } catch { } }
+  const b = await traer(MUJERES.has(quien) ? 'f' : 'm', x); if (!b || mudo || ac.state !== 'running' || ac.currentTime - t0 > 1.2) return; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; s.playbackRate.value = [1, .95, 1.03, .96, .94, 1, 1.05, 1.02, 1.07, .99][quien % 10]; g.gain.value = (grita ? 1.25 : 1) * (lejos ? Math.min(1, 7 / (lejos + 2)) : .9);
+  s.connect(g); if (lejos) { const e = ac.createBiquadFilter(); e.type = 'lowpass'; e.frequency.value = Math.max(1400, 9000 - lejos * 190); g.connect(e); const p = ac.createStereoPanner?.(); if (p) { p.pan.value = pan; e.connect(p); p.connect(canal.voces); } else e.connect(canal.voces); } else g.connect(canal.voces); s.start(); const d = b.duration / s.playbackRate.value; hablando.push({ s, fin: t + d }); bajaRadio = t + d;
+}
+let bajaRadio = 0;
+/** Baja las frases de a poco mientras se juega, para que la primera vez no lleguen tarde. */
+export async function precargar(l) { for (const x of l) for (const g of ['f', 'm']) { if (!vivo2) return; try { await fetch(`voces/${g}/${huella(x)}.mp3`, { priority: 'low' }).then(r => r.arrayBuffer()); } catch { } await new Promise(r => setTimeout(r, 40)); } } const vivo2 = true;
+
+// ── Lo que se oye en la calle ──
+let esc = null, tEsc = 0, golpe = 0;
+/** `l` trae lo que está cerca: tipo, metros y costado. */
+function escena(l, t) {
+  esc ??= Object.fromEntries(['martillo', 'fiesta', 'bar'].map(k => { const g = ac.createGain(), p = ac.createStereoPanner?.(); g.gain.value = 0; if (p) { g.connect(p); p.connect(canal.efectos); } else g.connect(canal.efectos); const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = ruidoB; s.loop = true; f.type = 'bandpass'; f.frequency.value = k === 'martillo' ? 950 : 620; f.Q.value = k === 'bar' ? .7 : .9; const q = ac.createGain(); s.connect(f); f.connect(q); q.connect(g); s.start(0, Math.random()); if (k === 'martillo') { const o = ac.createOscillator(), z = ac.createGain(); o.type = 'square'; o.frequency.value = 17; z.gain.value = .5; q.gain.value = .5; o.connect(z); z.connect(q.gain); o.start(); } else if (k === 'bar') { const o = ac.createOscillator(), z = ac.createGain(); o.frequency.value = 3.1; z.gain.value = .35; q.gain.value = .6; o.connect(z); z.connect(q.gain); o.start(); } else q.gain.value = 0; return [k, { g, p }]; }));
+  const V = { martillo: [.34, 45], fiesta: [.8, 60], bar: [.16, 26] }; for (const k in esc) { const e = l.filter(x => x.tipo === k).sort((a, b) => a.d - b.d)[0], [v, r] = V[k]; const x = e ? v * Math.max(0, 1 - e.d / r) ** 1.6 : 0; esc[k].v = x; esc[k].g.gain.setTargetAtTime(x, t, .2); if (e && esc[k].p) esc[k].p.pan.setTargetAtTime(e.pan, t, .2); }
+  const m = l.find(x => x.tipo === 'bombos'); if (tEsc < t - 1) tEsc = t + .05; while (tEsc < t + .22) { const s = golpe++ % 16; if (esc.fiesta.v > .01) { const c = { c: 'fiesta' }; if (s % 4 === 0) nota(128, tEsc, .2, .55, { tipo: 'sine', f2: 44, ...c }); if (s % 4 === 2) soplo(tEsc, .05, .10, 7000, { tipo: 'highpass', ...c }); if (s % 2 === 0) nota([55, 55, 65.4, 49][(golpe >> 4) % 4] * (s % 8 === 6 ? 2 : 1), tEsc, .16, .26, { tipo: 'sawtooth', corte: 420, ...c }); if (s % 8 === 3 || s % 8 === 6) for (const k of [220, 277, 330]) nota(k, tEsc, .1, .05, { tipo: 'square', corte: 1700, ...c }); } if (m) { const k = Math.max(0, 1 - m.d / 75) ** 1.5; if ([0, 3, 6, 8, 10, 11, 14].includes(s)) nota(s % 8 === 0 ? 92 : 118, tEsc, .22, .5 * k, { tipo: 'sine', f2: 52, pan: m.pan }); if (s % 2 === 1) soplo(tEsc, .05, .07 * k, 3200, { q: 2, pan: m.pan }); } tEsc += .122; }
+}
 
 /** De qué lado viene algo que está en (x, y) del mapa: -1 izquierda, 1 derecha. */
 const lado = (h, x, y) => { const dx = x - h[31], dy = y - h[32], l = Math.hypot(dx, dy) || 1; return Math.max(-1, Math.min(1, (-dx * Math.sin(h[34]) + dy * Math.cos(h[34])) / l)) * .85; };
@@ -69,7 +99,7 @@ export function sonar(h, gas, c, dt) {
   // El aire de los frenos al quedar parado.
   aire -= dt; if (v < .25 && vAntes >= .25 && aire <= 0) { aire = 2.5; soplo(t, .5, .13, 3400, { q: .6, a: .02 }); } vAntes = v;
   if (e.choque) { const k = Math.min(h[11] / 8, 1), p = ultimoGlobo(h, [1]); soplo(t, .35 + k * .4, .35 + k * .5, 700, { q: .6, tipo: 'lowpass' }); nota(90, t, .3, .4, { tipo: 'square', f2: 34 }); for (let i = 0; i < 6; i++) soplo(t + .04 + i * .05, .14, .10 * k, 3800 + i * 700, { q: 5, pan: p }); }
-  if (e.timbre) { nota(1320, t, .5, .12, { tipo: 'sine' }); nota(1050, t + .16, .6, .12, { tipo: 'sine' }); } if (e.boc) bocinazo(ultimoGlobo(h, [10])); if (e.sube) nota(1760, t, .09, .05, { tipo: 'square' });
+  if (e.timbre) timbre(); if (nuevo(118) && h[118]) { soplo(t, .22, .25, 1500, { q: .8 }); nota(320, t, .16, .2, { tipo: 'square', f2: 120 }); nota(840, t + .05, .1, .08, { tipo: 'triangle', f2: 400 }); } escena(c.escena ?? [], t); canal.radio.gain.setTargetAtTime(A.vRadio * (t < bajaRadio ? .38 : 1), t, .12); if (e.boc) bocinazo(ultimoGlobo(h, [10])); if (e.sube) nota(1760, t, .09, .05, { tipo: 'square' });
   if (e.puerta) { soplo(t, .55, .16, 2600, { q: .7, pan: .5 }); nota(150, t + .42, .08, .12, { tipo: 'square', f2: 80, pan: .5 }); }
   const gi = Math.abs(h[37]) > .45 || h[33] ? Math.floor(c.reloj * 2.6) % 2 : 0; if (gi !== guino) { guino = gi; if (c.cam === 0) nota(gi ? 1500 : 1150, t, .025, .05, { tipo: 'square' }); }
   if (c.lluvia && c.cam === 0) { const q = Math.floor(c.reloj / .75); if (q !== escobilla) { escobilla = q; soplo(t, .55, .03, 700, { q: 1.4, a: .18 }); } }

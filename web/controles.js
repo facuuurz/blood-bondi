@@ -15,7 +15,7 @@ export function enchufar(acciones, activo) {
   acc = acciones;
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !activo()) return; const c = e.code; if (['g', 'f', 'l', 'r', 'fuerte'].some(k => es(k, c))) { apretadas.add(c); e.preventDefault(); return; }
-    for (const k of ['bocina', 'camara', 'radio', 'sonido', 'foto', 'pausa']) if (es(k, c)) { e.preventDefault(); if (!e.repeat) acc[k]?.(); return; }
+    for (const k of ['bocina', 'camara', 'radio', 'sonido', 'foto', 'pausa', 'si', 'no']) if (es(k, c)) { e.preventDefault(); if (!e.repeat) acc[k]?.(); return; }
   });
   addEventListener('keyup', e => { apretadas.delete(e.code); if (es('bocina', e.code)) acc.suelta?.(); });
   addEventListener('blur', soltar); addEventListener('contextmenu', e => { if (!e.target.closest?.('a,pre')) e.preventDefault(); });
@@ -41,9 +41,9 @@ export function joystick(menu) {
   if (menu) {
     const f = [...menu.querySelectorAll('button,select,input,a[href]')].filter(e => !e.disabled && e.offsetParent), i = f.indexOf(document.activeElement), va = d => f[(i + d + f.length) % f.length]?.focus(), o = document.activeElement;
     if (ar || pal < 0) va(i < 0 ? 0 : -1); if (ab || pal > 0) va(1); if (iz || de) { const s = de ? 1 : -1; if (o?.type === 'range') { s > 0 ? o.stepUp() : o.stepDown(); o.dispatchEvent(new Event('input', { bubbles: true })); } else if (o?.tagName === 'SELECT') { o.selectedIndex = lim(o.selectedIndex + s, 0, o.options.length - 1); o.dispatchEvent(new Event('change', { bubbles: true })); } else va(s); }
-    if (a) (i < 0 ? f[0]?.focus() : o.click()); if (B) { const d = menu.closest('dialog'); if (d) d.close(); } if (start && menu.id === 'dpausa') menu.close(); return;
+    if (a) (i < 0 ? f[0]?.focus() : o.click()); if (B) { const d = menu.closest('dialog'); if (d) d.close(); else if (menu.id === 'prep') document.getElementById('pVol').click(); } if (start && menu.id === 'dpausa') menu.close(); return;
   }
-  if (a) acc.bocina?.(); if (!b(0) && pad.boc) acc.suelta?.(); pad.boc = b(0); if (y) acc.camara?.(); if (start) acc.pausa?.(); if (rb || lb) acc.radio?.(); if (x) acc.foto?.();
+  if (a) acc.bocina?.(); if (!b(0) && pad.boc) acc.suelta?.(); pad.boc = b(0); if (y) acc.camara?.(); if (start) acc.pausa?.(); if (rb || lb) acc.radio?.(); if (x) acc.foto?.(); if (ar) acc.si?.(); if (ab) acc.no?.();
 }
 export function temblar(f, ms) { if (!A.vibrar) return; navigator.vibrate?.(ms * .4); const p = leerPad(); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: f, weakMagnitude: f * .6 }).catch?.(() => { }); }
 

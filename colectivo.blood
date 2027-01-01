@@ -124,6 +124,76 @@ fn hit_cars(mut g: G) {
     }
 }
 
+/// Tachos, conos, vallas y demás cosas de la calle.
+fn hit_props(mut g: G) {
+    for q in 0..g.nearp {
+        let i = g.np[q]
+        let p = g.props[i]
+        if p.st == 1 {
+            p.x += p.vx * DT
+            p.y += p.vy * DT
+            p.z += p.vz * DT
+            p.vz -= 9.8 * DT
+            p.tilt = clamp(p.tilt + p.w * DT, -1.57, 1.57)
+            p.a += p.w * 0.6 * DT
+            if p.z <= 0.0 {
+                p.z = 0.0
+                p.vz = if p.vz < -1.5 { -p.vz * 0.35 } else { 0.0 }
+                p.vx *= 0.90
+                p.vy *= 0.90
+                if p.mass == 0 { p.tilt += (sign(p.tilt) * 1.5 - p.tilt) * 0.2 }
+            }
+            if hypot(p.vx, p.vy) < 0.15 && p.z <= 0.0 { p.st = 0 }
+        }
+        let far = hypot(p.x - g.bx, p.y - g.by)
+        if far < BUSX + BUSY + p.r && p.z < 1.5 {
+            for k in 0..5u32 {
+                let arm = -4.35 + k.to_f32() * 2.175
+                let dx = g.bx + g.ca * arm - p.x
+                let dy = g.by + g.sa * arm - p.y
+                let d = max(hypot(dx, dy), 0.01)
+                let reach = BUSY + p.r
+                if d >= reach { continue }
+                let nx = dx / d
+                let ny = dy / d
+                let rel = -((g.vx - p.vx) * nx + (g.vy - p.vy) * ny)
+                if p.mass == 2 {
+                    hit(mut g, nx, ny, reach - d, arm, p.x, p.y)
+                    continue
+                }
+                p.x -= nx * (reach - d)
+                p.y -= ny * (reach - d)
+                if rel <= 0.3 { continue }
+                let light = p.mass == 0
+                p.vx -= nx * rel * (if light { 1.35 } else { 1.0 })
+                p.vy -= ny * rel * (if light { 1.35 } else { 1.0 })
+                if light {
+                    p.vz = 1.0 + rel * 0.35
+                    p.w = (2.0 + rel) * (if rand(mut g) < 0.5 { 1.0 } else { -1.0 })
+                }
+                let back: f32 = if light { 0.03 } else { 0.28 }
+                g.vx += nx * rel * back
+                g.vy += ny * rel * back
+                if rel > 1.2 && p.st == 0 {
+                    g.hud[118] += 1.0
+                    g.hud[12] += 1.0
+                    g.hud[11] = rel * (if light { 0.35 } else { 0.8 })
+                    g.shake = max(g.shake, min(rel * (if light { 0.02 } else { 0.06 }), 0.8))
+                    sparks(mut g, p.x, p.y, 0.7, 5, rel * 0.4)
+                    if g.mode == 1 {
+                        slip(mut g)
+                        anger(mut g, if light { 2.0 } else { 5.0 })
+                        if !light { g.hud[4] += 1.0 }
+                        say(mut g, 0.0, 0.0, 0.0, 28, 1.0, false)
+                    }
+                }
+                p.st = 1
+            }
+        }
+        g.props[i] = p
+    }
+}
+
 /// Piloto automático: sigue el recorrido, respeta semáforos y para donde tiene que parar.
 /// Devuelve volante, acelerador y freno.
 fn pilot(mut g: G, v: f32) -> V3 {
@@ -245,6 +315,7 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.odo += v * DT
     walls(mut g)
     hit_cars(mut g)
+    hit_props(mut g)
 
     // Sacudón visto desde adentro.
     let ax = clamp(g.vx - ox, -9.0, 9.0)
@@ -254,6 +325,7 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     riders(mut g, jx, jy)
     walkers(mut g)
     traffic(mut g)
+    company(mut g)
     g.refresh -= DT
     if g.refresh < 0.0 {
         g.refresh = 0.7
@@ -345,7 +417,26 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
             g.chat = 7.0 + rand(mut g) * 7.0
             if n > 4.0 { say(mut g, 0.0, 0.0, 0.0, if g.left < 0.0 { 9 } else { 7 }, 1.0, false) }
         }
+        g.hornt = if keys & 1 != 0 { g.hornt + DT } else { 0.0 }
+        if g.hornt > 2.2 {
+            g.hornt = -3.0
+            say(mut g, 0.0, 0.0, 0.0, 18, 1.0, true)
+            anger(mut g, 2.0)
+        }
         if keys & 1 != 0 {
+            // La gente que está adelante se da vuelta, y alguno contesta.
+            for q in 0..PEOPLE {
+                let p = g.people[q]
+                if p.st != STROLL { continue }
+                let dx = p.x - g.bx
+                let dy = p.y - g.by
+                let f = dx * g.ca + dy * g.sa
+                if f < 2.0 || f > 20.0 || abs(-dx * g.sa + dy * g.ca) > 7.0 { continue }
+                if p.scare <= 0.0 && rand(mut g) < 0.03 {
+                    g.people[q].scare = 0.9
+                    if rand(mut g) < 0.25 { tell(mut g, p.x, p.y, 2.2, 18, 0.0, false, p.who) }
+                }
+            }
             // Con la bocina, los de adelante aceleran un poco.
             for q in 0..CARS {
                 let c = g.cars[q]
@@ -359,6 +450,7 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
             let gap = c.s - g.along - BUSX
             if gap < 130.0 {
                 g.hud[109] = signal(g, c.node, c.grp).to_f32() + 1.0
+                g.hud[116] = signal_left(g, c.node, c.grp)
                 g.hud[110] = max(gap, 0.0)
             }
         }
@@ -454,6 +546,7 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.rung = 0
     g.next = 0
     g.passed = 0
+    g.nearp = 0
     g.score = 0.0
     g.run = 0
     g.near = 0.0
@@ -461,6 +554,12 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.peak = 0.0
     g.soft = 0.0
     g.hud[101] = 1.0
+    g.vend = 999
+    g.dodge = 999
+    g.freeriders = 0
+    g.hornt = 0.0
+    g.ask[0] = -30.0
+    for i in 0..CARS { g.shift[i] = 0.0 }
     if g.sens <= 0.0 { g.sens = 1.0 }
     if g.hurry <= 0.0 { g.hurry = 1.0 }
     if g.flow == 0 { g.flow = 50 }
@@ -492,6 +591,6 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
             if g.cars[i].st == GONE { enter(mut g, i, 16.0) }
         }
     }
-    for i in 0..60u32 { park(mut g) }
+    for i in 0..110u32 { park(mut g) }
     g.clock = rand(mut g) * 30.0
 }

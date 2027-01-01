@@ -1,57 +1,57 @@
 [
  {
   "capa": "00",
-  "nombre": "frances_academicista_a",
+  "nombre": "francesa_a",
   "archivo": "fachadas/00_color.webp",
   "normal": "fachadas/00_normal.webp",
   "noche": "fachadas/00_noche.webp",
   "mascara_vidrio": "fachadas/00_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 10.5,
   "estilos": [
    0
   ],
-  "ancho_m": 12,
-  "alto_m": 10.5,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "01",
-  "nombre": "frances_academicista_b",
+  "nombre": "francesa_b",
   "archivo": "fachadas/01_color.webp",
   "normal": "fachadas/01_normal.webp",
   "noche": "fachadas/01_noche.webp",
   "mascara_vidrio": "fachadas/01_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 14,
+  "alto_m": 10.5,
   "estilos": [
    0
   ],
-  "ancho_m": 14,
-  "alto_m": 10.5,
-  "pisos": 3,
   "vanos": 5,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "02",
-  "nombre": "racionalista_balcon_curvo",
+  "nombre": "racionalista",
   "archivo": "fachadas/02_color.webp",
   "normal": "fachadas/02_normal.webp",
   "noche": "fachadas/02_noche.webp",
   "mascara_vidrio": "fachadas/02_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 9,
   "estilos": [
    1
   ],
-  "ancho_m": 12,
-  "alto_m": 9,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "03",
@@ -60,52 +60,53 @@
   "normal": "fachadas/03_normal.webp",
   "noche": "fachadas/03_noche.webp",
   "mascara_vidrio": "fachadas/03_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 11.2,
+  "alto_m": 9,
   "estilos": [
    1
   ],
-  "ancho_m": 11.2,
-  "alto_m": 9,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "04",
-  "nombre": "departamentos_balcon_corrido",
+  "nombre": "balcon_corrido",
   "archivo": "fachadas/04_color.webp",
   "normal": "fachadas/04_normal.webp",
   "noche": "fachadas/04_noche.webp",
   "mascara_vidrio": "fachadas/04_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 9,
   "estilos": [
    2
   ],
-  "ancho_m": 12,
-  "alto_m": 9,
-  "pisos": 3,
-  "vanos": 4,
+  "vanos": 2,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "05",
-  "nombre": "departamentos_venecita_ladrillo",
+  "nombre": "ladrillo_a_la_vista",
   "archivo": "fachadas/05_color.webp",
   "normal": "fachadas/05_normal.webp",
   "noche": "fachadas/05_noche.webp",
   "mascara_vidrio": "fachadas/05_mascara.webp",
-  "tipo": "alta",
-  "estilos": [
-   2
-  ],
   "ancho_m": 14,
   "alto_m": 9,
-  "pisos": 3,
-  "vanos": 5,
+  "estilos": [
+   2,
+   5
+  ],
+  "vanos": 2,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "06",
@@ -114,34 +115,34 @@
   "normal": "fachadas/06_normal.webp",
   "noche": "fachadas/06_noche.webp",
   "mascara_vidrio": "fachadas/06_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 10.5,
   "estilos": [
    3
   ],
-  "ancho_m": 12,
-  "alto_m": 10.5,
-  "pisos": 3,
   "vanos": 8,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "07",
-  "nombre": "italianizante_postigos",
+  "nombre": "italianizante",
   "archivo": "fachadas/07_color.webp",
   "normal": "fachadas/07_normal.webp",
   "noche": "fachadas/07_noche.webp",
   "mascara_vidrio": "fachadas/07_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 10.5,
   "estilos": [
    4
   ],
-  "ancho_m": 12,
-  "alto_m": 10.5,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": true,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": true
+  "pisos": 3
  },
  {
   "capa": "08",
@@ -150,16 +151,16 @@
   "normal": "fachadas/08_normal.webp",
   "noche": "fachadas/08_noche.webp",
   "mascara_vidrio": "fachadas/08_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 12,
+  "alto_m": 9,
   "estilos": [
    5
   ],
-  "ancho_m": 12,
-  "alto_m": 9,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "09",
@@ -168,34 +169,35 @@
   "normal": "fachadas/09_normal.webp",
   "noche": "fachadas/09_noche.webp",
   "mascara_vidrio": "fachadas/09_mascara.webp",
-  "tipo": "alta",
+  "ancho_m": 11,
+  "alto_m": 9,
   "estilos": [
    6
   ],
-  "ancho_m": 11,
-  "alto_m": 9,
-  "pisos": 3,
   "vanos": 4,
+  "tenible": true,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": true
+  "pisos": 3
  },
  {
   "capa": "10",
-  "nombre": "oficinas_hormigon_parasoles",
+  "nombre": "oficinas",
   "archivo": "fachadas/10_color.webp",
   "normal": "fachadas/10_normal.webp",
   "noche": "fachadas/10_noche.webp",
   "mascara_vidrio": "fachadas/10_mascara.webp",
-  "tipo": "alta",
-  "estilos": [
-   7
-  ],
   "ancho_m": 12.6,
   "alto_m": 10.5,
-  "pisos": 3,
+  "estilos": [
+   7,
+   3
+  ],
   "vanos": 9,
+  "tenible": false,
+  "tipo": "alta",
   "repite_v": true,
-  "tenible": false
+  "pisos": 3
  },
  {
   "capa": "11",
@@ -204,6 +206,8 @@
   "normal": "fachadas/11_normal.webp",
   "noche": "fachadas/11_noche.webp",
   "mascara_vidrio": "fachadas/11_mascara.webp",
+  "ancho_m": 12,
+  "alto_m": 9,
   "tipo": "medianera",
   "estilos": [
    0,
@@ -215,8 +219,6 @@
    6,
    7
   ],
-  "ancho_m": 12,
-  "alto_m": 9,
   "pisos": 3,
   "vanos": 0,
   "repite_v": true,
@@ -314,17 +316,17 @@
   "normal": "fachadas/16_normal.webp",
   "noche": "fachadas/16_noche.webp",
   "mascara_vidrio": "fachadas/16_mascara.webp",
-  "tipo": "baja",
+  "ancho_m": 12,
+  "alto_m": 4.2,
   "estilos": [
    0,
    1
   ],
-  "ancho_m": 12,
-  "alto_m": 4.2,
+  "tenible": false,
+  "tipo": "baja",
   "pisos": 1,
   "vanos": 3,
-  "repite_v": false,
-  "tenible": false
+  "repite_v": false
  },
  {
   "capa": "17",
@@ -333,38 +335,38 @@
   "normal": "fachadas/17_normal.webp",
   "noche": "fachadas/17_noche.webp",
   "mascara_vidrio": "fachadas/17_mascara.webp",
-  "tipo": "baja",
+  "ancho_m": 12,
+  "alto_m": 4.2,
   "estilos": [
    2,
    3,
    7
   ],
-  "ancho_m": 12,
-  "alto_m": 4.2,
+  "tenible": false,
+  "tipo": "baja",
   "pisos": 1,
-  "vanos": 2,
-  "repite_v": false,
-  "tenible": false
+  "vanos": 3,
+  "repite_v": false
  },
  {
   "capa": "18",
-  "nombre": "garage_y_casa_vieja",
+  "nombre": "garage_y_casa",
   "archivo": "fachadas/18_color.webp",
   "normal": "fachadas/18_normal.webp",
   "noche": "fachadas/18_noche.webp",
   "mascara_vidrio": "fachadas/18_mascara.webp",
-  "tipo": "baja",
+  "ancho_m": 10,
+  "alto_m": 4.2,
   "estilos": [
    4,
    5,
    6
   ],
-  "ancho_m": 10,
-  "alto_m": 4.2,
+  "tenible": true,
+  "tipo": "baja",
   "pisos": 1,
   "vanos": 3,
-  "repite_v": false,
-  "tenible": false
+  "repite_v": false
  },
  {
   "capa": "19",
@@ -387,11 +389,13 @@
  },
  {
   "capa": "20",
-  "nombre": "medianera_clara_ladrillo",
+  "nombre": "medianera_clara",
   "archivo": "fachadas/20_color.webp",
   "normal": "fachadas/20_normal.webp",
   "noche": "fachadas/20_noche.webp",
   "mascara_vidrio": "fachadas/20_mascara.webp",
+  "ancho_m": 10,
+  "alto_m": 9,
   "tipo": "medianera",
   "estilos": [
    0,
@@ -403,8 +407,6 @@
    6,
    7
   ],
-  "ancho_m": 10,
-  "alto_m": 9,
   "pisos": 3,
   "vanos": 0,
   "repite_v": true,
@@ -417,17 +419,99 @@
   "normal": "fachadas/21_normal.webp",
   "noche": "fachadas/21_noche.webp",
   "mascara_vidrio": "fachadas/21_mascara.webp",
-  "tipo": "baja",
+  "ancho_m": 9,
+  "alto_m": 4.4,
   "estilos": [
    4,
    5,
    6
   ],
-  "ancho_m": 9,
-  "alto_m": 4.4,
+  "tenible": true,
+  "tipo": "baja",
   "pisos": 1,
   "vanos": 3,
+  "repite_v": false
+ },
+ {
+  "capa": "22",
+  "nombre": "moderno_vidrio",
+  "archivo": "fachadas/22_color.webp",
+  "normal": "fachadas/22_normal.webp",
+  "noche": "fachadas/22_noche.webp",
+  "mascara_vidrio": "fachadas/22_mascara.webp",
+  "ancho_m": 12,
+  "alto_m": 9,
+  "estilos": [
+   2,
+   3
+  ],
+  "vanos": 2,
+  "tenible": false,
+  "tipo": "alta",
+  "repite_v": true,
+  "pisos": 3
+ },
+ {
+  "capa": "23",
+  "nombre": "hormigon_y_verde",
+  "archivo": "fachadas/23_color.webp",
+  "normal": "fachadas/23_normal.webp",
+  "noche": "fachadas/23_noche.webp",
+  "mascara_vidrio": "fachadas/23_mascara.webp",
+  "ancho_m": 12,
+  "alto_m": 9,
+  "estilos": [
+   2,
+   7
+  ],
+  "vanos": 2,
+  "tenible": false,
+  "tipo": "alta",
+  "repite_v": true,
+  "pisos": 3
+ },
+ {
+  "capa": "24",
+  "nombre": "heladeria_y_libreria",
+  "archivo": "fachadas/24_color.webp",
+  "normal": "fachadas/24_normal.webp",
+  "noche": "fachadas/24_noche.webp",
+  "mascara_vidrio": "fachadas/24_mascara.webp",
+  "ancho_m": 12,
+  "alto_m": 4.2,
+  "estilos": [
+   0,
+   1,
+   2,
+   4,
+   7
+  ],
+  "tipo": "baja",
+  "pisos": 1,
+  "vanos": 2,
   "repite_v": false,
-  "tenible": true
+  "tenible": false
+ },
+ {
+  "capa": "25",
+  "nombre": "parrilla_y_verduleria",
+  "archivo": "fachadas/25_color.webp",
+  "normal": "fachadas/25_normal.webp",
+  "noche": "fachadas/25_noche.webp",
+  "mascara_vidrio": "fachadas/25_mascara.webp",
+  "ancho_m": 12,
+  "alto_m": 4.2,
+  "estilos": [
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "tipo": "baja",
+  "pisos": 1,
+  "vanos": 2,
+  "repite_v": false,
+  "tenible": false
  }
 ]

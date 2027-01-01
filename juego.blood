@@ -26,6 +26,21 @@ const SEATS: u32 = 15
 
 /// Un globo de texto. La página tiene las frases de cada `kind`; `inside` 1 es alguien del pasaje.
 fn say(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool) {
+    let who = if inside > 0.5 { rider(mut g) } else { pick(mut g, WHO) }
+    tell(mut g, x, y, z, kind, inside, force, who)
+}
+
+/// Alguien cualquiera del pasaje, para que la voz coincida con una persona que viaja.
+fn rider(mut g: G) -> u32 {
+    let at = pick(mut g, PEOPLE)
+    for k in 0..PEOPLE {
+        let p = g.people[(at + k) % PEOPLE]
+        if p.st == SEATED || p.st == STANDING { return p.who }
+    }
+    pick(mut g, WHO)
+}
+
+fn tell(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool, who: u32) {
     if g.mode != 1 { return }
     if g.talk > 0.0 && !force { return }
     g.talk = 1.3
@@ -34,9 +49,10 @@ fn say(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool) {
     g.hud[k] = x
     g.hud[k + 1] = y
     g.hud[k + 2] = z
-    g.hud[k + 3] = 2.6
+    g.hud[k + 3] = if kind == 24 { 8.0 } else { 2.9 }
     g.hud[k + 4] = kind.to_f32()
-    g.hud[k + 5] = floor(rand(mut g) * 1000.0)
+    // Las tres últimas cifras eligen la frase; las de adelante dicen quién habla.
+    g.hud[k + 5] = floor(rand(mut g) * 1000.0) + who.to_f32() * 1000.0
     g.hud[k + 6] = inside
     g.hud[k + 7] += 1.0
     // 1 y 2 son puteadas de la calle, 0 y 6 del pasaje.
@@ -192,6 +208,11 @@ fn riders(mut g: G, jx: f32, jy: f32) {
         } else if p.st == STANDING && p.x > 2.8 {
             p.vx -= 0.07
         }
+        if i == g.vend && p.st == STANDING {
+            p.vx += clamp(g.vendx - p.x, -1.0, 1.0) * 0.045
+            p.vy += clamp(0.05 - p.y, -1.0, 1.0) * 0.05
+            if abs(g.vendx - p.x) < 0.4 { g.vendx = if g.vendx < 0.0 { 3.0 } else { -4.2 } }
+        }
         let v = hypot(p.vx, p.vy)
         if v < 0.3 {
             p.vx *= 0.7
@@ -263,7 +284,7 @@ fn riders(mut g: G, jx: f32, jy: f32) {
             g.hud[8] += 1.0
             g.score += 20.0
             anger(mut g, -2.5)
-            if rand(mut g) < 0.4 { say(mut g, x, y, 2.3, 4, 0.0, false) }
+            if rand(mut g) < 0.4 { tell(mut g, x, y, 2.3, 4, 0.0, false, p.who) }
         }
         g.people[i] = p
     }
@@ -275,7 +296,7 @@ fn walkers(mut g: G) {
     let speed = hypot(g.vx, g.vy)
     for i in 0..PEOPLE {
         let p = g.people[i]
-        if p.st < WAITING { continue }
+        if p.st < WAITING || p.st == DODGER { continue }
         p.t += DT
         p.scare = max(p.scare - DT, 0.0)
         if p.st == WAITING {
@@ -308,7 +329,18 @@ fn walkers(mut g: G) {
                 p.vy = -0.8
                 p.t = 0.0
                 let s = free_seat(g)
-                if s < 99 && rand(mut g) < 0.75 {
+                let broke = g.mode == 1 && g.dodge == 999 && i != g.vend && g.clock - g.ask[0] > 45.0 && rand(mut g) < g.ask[1]
+                if broke {
+                    // Se queda al lado del chofer hasta que decida.
+                    p.st = DODGER
+                    p.vx = 0.0
+                    p.vy = 0.0
+                    p.y = 0.45
+                    g.dodge = i
+                    g.dodget = 11.0
+                    g.ask[0] = g.clock
+                    tell(mut g, 0.0, 0.0, 0.0, 19, 1.0, true, p.who)
+                } else if s < 99 && i != g.vend && rand(mut g) < 0.75 {
                     p.st = SEATED
                     p.seat = s
                     p.x = 0.0
@@ -317,7 +349,7 @@ fn walkers(mut g: G) {
                     p.vy = 0.0
                 }
                 g.hud[16] += 1.0
-                if rand(mut g) < 0.35 { say(mut g, 0.0, 0.0, 0.0, 5, 1.0, false) }
+                if !broke && i != g.vend && rand(mut g) < 0.35 { tell(mut g, 0.0, 0.0, 0.0, 5, 1.0, false, p.who) }
             } else if speed > 3.0 {
                 // Lo dejaste a pie.
                 p.st = STROLL
@@ -327,7 +359,7 @@ fn walkers(mut g: G) {
                 p.rant = 5.0
                 p.curb = 999999
                 anger(mut g, 3.0)
-                say(mut g, p.x, p.y, 2.3, 6, 0.0, false)
+                tell(mut g, p.x, p.y, 2.3, 6, 0.0, false, p.who)
             }
         } else {
             if p.curb == 999999 {
@@ -362,7 +394,7 @@ fn walkers(mut g: G) {
                 p.x -= g.sa * s * 5.5 * DT
                 p.y += g.ca * s * 5.5 * DT
                 if p.scare <= 0.0 {
-                    say(mut g, p.x, p.y, 2.0, 2, 0.0, false)
+                    tell(mut g, p.x, p.y, 2.0, 2, 0.0, false, p.who)
                     p.rant = 3.0
                 }
                 p.scare = 1.0
@@ -384,7 +416,7 @@ fn walkers(mut g: G) {
     for i in 0..PEOPLE {
         if g.people[i].st == STROLL { n += 1 }
     }
-    if n < 84 && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 55.0 }) }
+    if n < 96 && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 40.0 }) }
 }
 
 fn stroller(mut g: G, from: f32) {
@@ -399,7 +431,7 @@ fn stroller(mut g: G, from: f32) {
     let x = q.x + sin(q.z) * off
     let y = q.y - cos(q.z) * off
     let d = hypot(x - g.bx, y - g.by)
-    if d < from || d > 130.0 { return }
+    if d < from || d > 130.0 || (g.clock >= 0.0 && seen(g, x, y, 95.0)) { return }
     let i = spawn(mut g, STROLL, x, y, 0)
     if i >= PEOPLE { return }
     g.people[i].curb = c
@@ -444,6 +476,7 @@ fn service(mut g: G) {
         g.served = 1
         g.dwell = 0.0
         g.hud[17] += 1.0
+        aboard(mut g)
         // Cuánto vale la frenada: bien arrimado al recuadro y sin sacudir al pasaje.
         g.hud[113] = f
         g.hud[114] = s
@@ -477,7 +510,7 @@ fn service(mut g: G) {
         let busy: u32 = 0
         for i in 0..PEOPLE {
             let st = g.people[i].st
-            if st == LEAVING || st == BOARDING { busy += 1 }
+            if st == LEAVING || st == BOARDING || st == DODGER { busy += 1 }
         }
         goal = 1.0
         let gone = speed > 2.5
@@ -486,6 +519,7 @@ fn service(mut g: G) {
                 anger(mut g, 7.0)
                 say(mut g, 0.0, 0.0, 0.0, 6, 1.0, true)
             }
+            if g.dodge != 999 { settle(mut g, 1) }
             // Los que no llegaron a bajar siguen de parados.
             for i in 0..PEOPLE {
                 if g.people[i].st == LEAVING { g.people[i].st = STANDING }
@@ -519,3 +553,112 @@ fn advance(mut g: G) {
     if g.next + 1 < g.count[N_HALTS] { queue(mut g, g.next + 1) }
 }
 
+
+// ── Vida a bordo ───────────────────────────────────────────────────────────────────────────────
+
+/// En cada parada puede subir un vendedor o un inspector.
+fn aboard(mut g: G) {
+    if g.mode != 1 { return }
+    let k = g.next
+    if g.vend != 999 {
+        // El vendedor ya hizo su recorrido: baja acá.
+        if g.vendt > 30.0 && g.people[g.vend].st == STANDING {
+            g.people[g.vend].dest = k
+            tell(mut g, 0.0, 0.0, 0.0, 25, 1.0, true, g.people[g.vend].who)
+            g.vend = 999
+            g.hud[125] = 0.0
+        }
+    } else if k > 0 && k + 2 < g.count[N_HALTS] && g.hud[2] > 3.0 && rand(mut g) < g.ask[2] {
+        let h = g.halts[k]
+        let c = cos(h.a)
+        let s = sin(h.a)
+        let i = spawn(mut g, WAITING, h.x + c * 3.2 - s * 0.9, h.y + s * 3.2 + c * 0.9, g.count[N_HALTS])
+        if i < PEOPLE {
+            g.vend = i
+            g.vendt = 0.0
+            g.vendx = -4.2
+            g.hud[125] = i.to_f32() + 1.0
+        }
+    }
+    if k > 1 && rand(mut g) < g.ask[3] {
+        // Inspector: si hay colados, hay multa.
+        g.hud[123] += 1.0
+        g.hud[124] = g.freeriders.to_f32()
+        if g.freeriders > 0 { g.score = max(g.score - 250.0 * g.freeriders.to_f32(), 0.0) } else { g.score += 200.0 }
+        g.freeriders = 0
+    }
+}
+
+/// El chofer decide qué hacer con el que no paga: 1 lo deja, 0 lo baja.
+@export("fare")
+pub fn fare(mut g: G, yes: u32) { settle(mut g, yes) }
+
+fn settle(mut g: G, yes: u32) {
+    if g.dodge == 999 { return }
+    let i = g.dodge
+    let p = g.people[i]
+    g.dodge = 999
+    g.hud[120] = 0.0
+    g.hud[127] += 1.0
+    if p.st != DODGER { return }
+    if yes == 1 {
+        g.freeriders += 1
+        p.st = STANDING
+        p.vx = -1.0
+        g.people[i] = p
+        tell(mut g, 0.0, 0.0, 0.0, 20, 1.0, true, p.who)
+        anger(mut g, if rand(mut g) < 0.5 { -4.0 } else { 3.0 })
+    } else {
+        p.st = STROLL
+        p.x = outx(g, FRONTDOOR, 1.9)
+        p.y = outy(g, FRONTDOOR, 1.9)
+        p.curb = 999999
+        p.rant = 3.0
+        p.t = 0.0
+        g.people[i] = p
+        g.score += 40.0
+        tell(mut g, p.x, p.y, 2.3, 21, 0.0, true, p.who)
+    }
+}
+
+/// La página avisa que alguien comenta algo que ve. `inside` 1 es del pasaje.
+@export("remark")
+pub fn remark(mut g: G, kind: u32, x: f32, y: f32, z: f32, inside: u32, who: u32) {
+    if inside == 1 { say(mut g, 0.0, 0.0, 0.0, kind, 1.0, true) } else { tell(mut g, x, y, z, kind, 0.0, false, who % WHO) }
+}
+
+/// ¿Se ve ese punto? Vale para adelante de la cámara hasta `reach` metros.
+fn seen(g: G, x: f32, y: f32, reach: f32) -> bool {
+    let dx = x - g.bx
+    let dy = y - g.by
+    let d = max(hypot(dx, dy), 0.1)
+    if d > reach { return false }
+    if d < 24.0 { return true }
+    let a = g.a + g.ask[4]
+    (dx * cos(a) + dy * sin(a)) / d > 0.30
+}
+
+fn company(mut g: G) {
+    if g.dodge != 999 {
+        g.dodget -= DT
+        g.hud[120] = g.dodge.to_f32() + 1.0
+        g.hud[121] = max(g.dodget, 0.0)
+        g.hud[122] = g.people[g.dodge].who.to_f32()
+        if g.dodget <= 0.0 { settle(mut g, 1) }
+    }
+    g.hud[126] = g.freeriders.to_f32()
+    if g.vend != 999 {
+        let p = g.people[g.vend]
+        if p.st == STANDING {
+            let was = g.vendt
+            g.vendt += DT
+            if was < 2.5 && g.vendt >= 2.5 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
+            if was < 13.0 && g.vendt >= 13.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
+            if was < 17.0 && g.vendt >= 17.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
+            if was < 26.0 && g.vendt >= 26.0 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
+        } else if p.st == NOBODY || p.st == STROLL {
+            g.vend = 999
+            g.hud[125] = 0.0
+        }
+    }
+}

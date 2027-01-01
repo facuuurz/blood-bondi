@@ -8,6 +8,7 @@ import { t, traducir, frases, queja, num } from './textos.js';
 import * as S from './sonido.js';
 import { enchufar, leerMandos, joystick, mirada, soltar, temblar, nombreTecla, pedirInclinacion, conPad } from './controles.js';
 import * as Pr from './progreso.js';
+import { armarSucesos, ponerSucesos, punto } from './sucesos.js';
 window.armarGente = armarGente;
 const $ = i => document.getElementById(i), cv = $('c'), PASO = 1 / 60;
 const el = (n, p = {}, ...h) => { const e = Object.assign(document.createElement(n), p); e.append(...h.filter(x => x != null)); return e; };
@@ -35,17 +36,17 @@ function tostada(x, ms = 4200) { const d = el('div', { textContent: x }); $('tos
 function acomodar(W) { const i = document.querySelector('.izq').getBoundingClientRect(), d = $('derecha').getBoundingClientRect(), s = $('centro').style, g = d.left - i.right; if (!i.width) return; if (g >= 230) { s.left = (i.right + d.left) / 2 + 'px'; s.top = i.top + 'px'; s.maxWidth = g - 24 + 'px'; } else { s.left = W / 2 + 'px'; s.top = i.bottom + 10 + 'px'; s.maxWidth = Math.min(W - 24, 2 * (d.left - W / 2) - 16) + 'px'; } }
 // ── Globos ──
 const globos = [...Array(6)].map(() => { const d = el('div', { hidden: true }); $('globos').append(d); return d; }); let cajas = [], nCajas = 0, piso = 600;
-const GRITA = new Set([0, 1, 2, 6, 8, 10]);
+const GRITA = new Set([0, 1, 2, 6, 8, 10, 15, 18, 21, 28, 29, 30]), ENOJO = new Set([0, 1, 2, 6, 10, 18, 21, 30]);
 function dibujarGlobos(h, W, H) {
   if (nCajas++ % 20 === 0) { acomodar(W); piso = $('velo').getBoundingClientRect().top || H - 90; cajas = [document.querySelector('.izq'), $('derecha'), $('centro')].map(e => e.getBoundingClientRect()); }
   let adentro = 0; for (let k = 0; k < 6; k++) {
     const b = 40 + k * 8, d = globos[k], vida = h[b + 3]; if (!jugando || vida <= 0) { d.hidden = true; continue; }
-    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const l = frases(h[b + 4]); let i = h[b + 5] % l.length; for (let q = 0; q < l.length && globos.some(g => g.textContent === l[i]); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.className = h[b + 6] ? 'adentro' : h[b + 4] === 4 || h[b + 4] === 3 ? '' : 'calle'; S.decir(l[i], GRITA.has(h[b + 4])); }
+    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const l = frases(h[b + 4]), quien = h[b + 5] / 1000 | 0; let i = h[b + 5] % 1000 % l.length; for (let q = 0; q < l.length && globos.some(g => g.textContent === l[i]); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.className = h[b + 6] ? 'adentro' : ENOJO.has(h[b + 4]) ? 'calle' : ''; const ex = h[b] - h[31], ey = h[b + 1] - h[32], le = Math.hypot(ex, ey) || 1; S.decir(l[i], { grita: GRITA.has(h[b + 4]), quien, lejos: h[b + 6] ? 0 : le, pan: h[b + 6] ? (k % 3 - 1) * .3 : Math.max(-.9, Math.min(.9, (-ex * Math.sin(h[34]) + ey * Math.cos(h[34])) / le)) }); }
     if (!A.globos) { d.hidden = true; continue; } d.hidden = false; const w = d.offsetWidth, hh = d.offsetHeight; let x, y;
     if (h[b + 6]) { x = W / 2 + (k % 2 ? 1 : -1) * W * .12; y = H * (cam === 0 ? .30 : .26) + adentro++ * (hh + 8); }
     else { const p = [h[b], h[b + 2] + .6, h[b + 1]], c = [0, 1, 3].map(r => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r]); if (c[2] > .5) { x = (c[0] / c[2] * .5 + .5) * W; y = (.5 - c[1] / c[2] * .5) * H - hh - 10; } else { x = c[0] > 0 ? W * .16 : W * .84; y = H * .46; } }
     x = Math.max(8, Math.min(W - w - 8, x - w / 2)); y = Math.max(8, y); for (const c of cajas) if (c.width && x < c.right + 8 && x + w > c.left - 8 && y < c.bottom + 8) y = c.bottom + 10; y = Math.min(piso - hh - 10, y);
-    const s = Math.min(1, (2.6 - vida) * 9) * Math.min(1, vida * 6); d.style.transform = `translate(${x}px,${y}px) scale(${s.toFixed(3)})`;
+    const s = Math.min(1, ((h[b + 4] === 24 ? 8 : 2.9) - vida) * 9) * Math.min(1, vida * 6); d.style.transform = `translate(${x}px,${y}px) scale(${s.toFixed(3)})`;
   }
 }
 
@@ -55,15 +56,24 @@ let nm = 0; const viejoT = {}; const pon = (i, v) => { if (viejoT[i] !== v) { vi
 const salta = (e, c = 'salta') => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); };
 let ptsV = 0;
 const mmss = s => { const a = Math.abs(Math.round(s)); return (s < 0 ? '-' : '') + (a / 60 | 0) + ':' + String(a % 60).padStart(2, '0'); };
+// Colores del mapa: todo en verdes, con las avenidas amarillas.
+const COLORES = { fondo: '#3f9d5a', manzanas: ['#8fdc9b', '#7fd28d', '#9ce4a7'], verde: '#2f8a46', plaza: '#5dbb6d', agua: '#3aa0dc', calle: '#ffffff', avenida: '#ffe14a' };
+const COLORES_N = { fondo: '#0f2b1b', manzanas: ['#1f5433', '#1b4c2e', '#245c39'], verde: '#123d22', plaza: '#2c6b40', agua: '#123f66', calle: '#9fc7ab', avenida: '#d9b23a' };
+/** Junta los triángulos de una superficie en manzanas: las que comparten un vértice son la misma. */
+function manzanas(c) { const P = c.v.length / 2, pa = new Int32Array(P).map((_, i) => i), ra = i => { while (pa[i] !== i) i = pa[i] = pa[pa[i]]; return i; }, igual = new Map(); for (let i = 0; i < P; i++) { const k = c.v[i * 2] + ',' + c.v[i * 2 + 1], o = igual.get(k); if (o == null) igual.set(k, i); else pa[ra(i)] = ra(o); } for (let i = 0; i < c.i.length; i += 3) { pa[ra(c.i[i + 1])] = ra(c.i[i]); pa[ra(c.i[i + 2])] = ra(c.i[i]); } const m = new Map(); for (let i = 0; i < c.i.length; i += 3) { const r = ra(c.i[i]); let p = m.get(r); if (!p) m.set(r, p = new Path2D); for (let j = 0; j < 3; j++) { const q = c.i[i + j] * 2; j ? p.lineTo(c.v[q], c.v[q + 1]) : p.moveTo(c.v[q], c.v[q + 1]); } p.closePath(); } return [...m.values()]; }
+function pintarBarrio(x, d, fino, K = COLORES) {
+  d.capas ??= { vereda: manzanas(d.vereda), pasto: manzanas(d.pasto), plazoleta: manzanas(d.plazoleta), agua: manzanas(d.agua) }; x.lineCap = x.lineJoin = 'round'; const capa = (l, c) => l.forEach((p, i) => { x.fillStyle = x.strokeStyle = Array.isArray(c) ? c[i * 7 % c.length] : c; x.lineWidth = fino * .5; x.fill(p); x.stroke(p); });
+  capa(d.capas.agua, K.agua); capa(d.capas.vereda, K.manzanas); capa(d.capas.plazoleta, K.plaza); capa(d.capas.pasto, K.verde); for (const av of [0, 1]) for (const q of d.trazos) if ((q.w > 12.5) === !!av) { x.strokeStyle = av ? K.avenida : K.calle; x.lineWidth = Math.max(q.w * .8, fino * (av ? 1.5 : 1)); x.stroke(q.t); }
+}
 /** El plano del barrio con el recorrido se dibuja una sola vez por viaje; después solo se gira y se mueve. */
 let plano = null;
 function armarPlano() {
   const d = MAPAS[puesto], n = viaje.hora === 'noche', g = GUIAS[A.guia] ?? GUIAS.celeste; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < rec.p.length; i += 3) { x0 = Math.min(x0, rec.p[i]); x1 = Math.max(x1, rec.p[i]); y0 = Math.min(y0, rec.p[i + 1]); y1 = Math.max(y1, rec.p[i + 1]); } const b = 420; x0 -= b; y0 -= b; x1 += b; y1 += b;
-  const k = Math.min(.62, 4000 / Math.max(x1 - x0, y1 - y0)), c = plano?.c ?? document.createElement('canvas'); c.width = (x1 - x0) * k; c.height = (y1 - y0) * k; const x = c.getContext('2d'); x.fillStyle = n ? '#24283a' : '#e9e4d8'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.translate(-x0, -y0); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = n ? '#4b5170' : '#fff';
-  for (const e of d.trazos) { if (e.x < x0 - e.r || e.x > x1 + e.r || e.y < y0 - e.r || e.y > y1 + e.r) continue; x.lineWidth = e.w; x.stroke(e.t); } x.strokeStyle = g.css; x.lineWidth = 9; x.stroke(rec.traza); plano = { c, k, x0, y0, rec, clave: viaje.hora + A.guia };
+  const k = Math.min(.62, 4000 / Math.max(x1 - x0, y1 - y0)), c = plano?.c ?? document.createElement('canvas'); c.width = (x1 - x0) * k; c.height = (y1 - y0) * k; const x = c.getContext('2d'); x.fillStyle = (n ? COLORES_N : COLORES).fondo; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.translate(-x0, -y0); x.lineCap = 'round'; x.lineJoin = 'round';
+  pintarBarrio(x, d, 4, n ? COLORES_N : COLORES); if (rec.desvio) { x.save(); x.strokeStyle = '#1d1726'; x.lineWidth = 7; x.setLineDash([10, 16]); x.beginPath(); for (let i = 0; i < rec.desvio.viejo.length; i += 3) x.lineTo(rec.desvio.viejo[i], rec.desvio.viejo[i + 1]); x.stroke(); x.restore(); } for (const [w, q] of [[19, '#fff'], [15, '#1d1726'], [9, g.css]]) { x.strokeStyle = q; x.lineWidth = w; x.stroke(rec.traza); } for (const s of suc.lista) { x.fillStyle = '#ff8a1e'; x.beginPath(); x.moveTo(s.x, s.y - 17); x.lineTo(s.x + 16, s.y + 12); x.lineTo(s.x - 16, s.y + 12); x.fill(); } plano = { c, k, x0, y0, rec, clave: viaje.hora + A.guia };
 }
 function mapa(h) {
-  if (plano?.rec !== rec || plano.clave !== viaje.hora + A.guia) armarPlano(); const x = (mapa.x ??= $('map').getContext('2d')), k = .62, { c, x0, y0 } = plano; x.save(); x.fillStyle = viaje.hora === 'noche' ? '#24283a' : '#e9e4d8'; x.fillRect(0, 0, 224, 300); x.translate(112, 205); x.rotate(-h[34] - Math.PI / 2); x.scale(k, k); x.translate(-h[31], -h[32]); x.drawImage(c, x0, y0, c.width / plano.k, c.height / plano.k);
+  if (plano?.rec !== rec || plano.clave !== viaje.hora + A.guia) armarPlano(); const x = (mapa.x ??= $('map').getContext('2d')), k = .62, { c, x0, y0 } = plano; x.save(); x.fillStyle = viaje.hora === 'noche' ? COLORES_N.fondo : COLORES.fondo; x.fillRect(0, 0, 224, 300); x.translate(112, 205); x.rotate(-h[34] - Math.PI / 2); x.scale(k, k); x.translate(-h[31], -h[32]); x.drawImage(c, x0, y0, c.width / plano.k, c.height / plano.k);
   for (let i = h[9]; i < rec.paradas.length; i++) { const p = rec.paradas[i]; x.fillStyle = i === h[9] ? '#cf2233' : '#1b3f93'; x.beginPath(); x.arc(p.x, p.y, i === h[9] ? 13 : 9, 0, 7); x.fill(); } x.restore();
   x.fillStyle = '#cf2233'; x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.roundRect(103, 187, 18, 38, 5); x.stroke(); x.fill();
 }
@@ -73,11 +83,35 @@ function tablero(h) {
   if (viejoT.prox !== P[k].n) { pon('prox', P[k].n); pon('prox0', t(k === P.length - 1 ? 'ultima' : 'proxima')); lector(`${t(k === P.length - 1 ? 'ultima' : 'proxima')}: ${P[k].n}`); }
   pon('dist', h[33] ? t(Math.abs(h[5]) < .7 ? 'subiendo' : 'frena') : d + ' m'); if (viejoT.nPas != null && viejoT.nPas !== h[2]) salta($('nPas').parentNode); if (viejoT.nPut != null && viejoT.nPut !== h[6]) salta($('nPut').parentNode, 'tiembla'); if (viejoT.mult != null && viejoT.mult !== '×' + (h[101] || 1)) salta($('cRacha')); pon('nPas', h[2]); pon('nPut', h[6]); pon('iPut', queja(h[6])); pon('vel', Math.round(Math.abs(h[5]) * 3.6)); ptsV = h[100] < ptsV || A.quieto ? h[100] : Math.min(h[100], ptsV + Math.max(3, (h[100] - ptsV) * .12)); pon('pts', num(ptsV)); pon('mult', '×' + (h[101] || 1)); pon('nRacha', h[102]); $('cRacha').classList.toggle('viva', h[101] > 1);
   if (viaje.modo !== 'paseo') { pon('reloj', h[1] >= 0 ? mmss(h[1]) : t('tardeR') + ' ' + mmss(-h[1])); $('cReloj').style.color = h[1] < 0 ? 'var(--rojo)' : ''; } $('bronca').lastElementChild.firstElementChild.style.transform = `scaleX(${h[3] / 100})`;
-  const l = LUCES[h[109]]; $('semaforo').hidden = !l; if (l) { const s = $('sForma'); if (viejoT.luz !== l[0]) { viejoT.luz = l[0]; s.setAttribute('d', l[2]); s.setAttribute('fill', l[1]); } pon('sTexto', `${t(l[0])} ${Math.round(h[110] / 5) * 5} m`); }
-  $('aro').setAttribute('transform', `rotate(${h[37] * 130} 50 50)`); if (nm++ % 3 === 0) mapa(h);
+  const l = LUCES[h[109]];
+  luzEnPantalla(h, l); colado(h); $('aro').setAttribute('transform', `rotate(${h[37] * 130} 50 50)`); if (nm++ % 3 === 0) mapa(h);
+}
+/** El semáforo que viene, grande y con lo que conviene hacer. */
+function luzEnPantalla(h, l) {
+  const e = $('luz'), va = !!l && h[110] < 90; if (e.hidden === va) { e.hidden = !va; nCajas = 0; } if (!va) return; const s = Math.ceil(h[116]), v = Math.max(Math.abs(h[5]), 4.5), k = l[0] === 'verde' ? h[110] / v < h[116] + 1 ? 'cruza' : 'noLlega' : l[0] === 'amarillo' ? h[110] < 7 ? 'cruza' : 'frenaYa' : h[110] / v > h[116] && h[116] < 6 ? 'yaAbre' : 'frenaYa';
+  if (viejoT.luzG !== l[0]) { viejoT.luzG = l[0]; e.className = 'luz ' + l[0]; } pon('luzT', t(k)); pon('luzS', `${Math.round(h[110] / 5) * 5} m · ${s} s`);
+}
+/** Alguien subió sin pagar: el chofer decide. */
+function colado(h) { const e = $('colado'), va = h[120] > 0; if (e.hidden === va) { e.hidden = !va; if (va) { S.festejo('tic'); lector(t('coladoT')); } } if (va) $('cBarra').style.transform = `scaleX(${Math.min(1, h[121] / 11)})`; }
+const decidir = v => { if (jugando && hud()[120] > 0) { E.fare(G, v); avisar(t(v ? 'coladoSi' : 'coladoNo'), 1600); } };
+$('cSi').onclick = e => { decidir(1); e.currentTarget.blur(); }; $('cNo').onclick = e => { decidir(0); e.currentTarget.blur(); };
+
+// ── La calle viva ──
+let suc = { lista: [], gente: [], fiestas: [], bares: [] }, tCanto = 0, tCom = 0, ruidos = [], nRu = 0;
+const COMENTA = { pozo: 12, caños: 12, asfalto: 12, marcha: 13, choque: 14, moto: 14, pelea: 15 };
+/** El pasaje comenta lo que ve y la calle hace su ruido. */
+function calleViva(h, dt) {
+  tCanto -= dt; tCom -= dt; for (const s of suc.lista) {
+    const ds = s.s - h[93], d = Math.hypot(s.x - h[31], s.y - h[32]); if (s.corta && !s.aviso && ds < 150 && ds > -40) { s.aviso = 1; avisar(t(s.tipo === 'marcha' ? 'desvioMarcha' : 'desvioObra') + (s.salteadas.length ? ' ' + t('desvioParada', { p: s.salteadas.join(', ') }) : ''), 6500); setTimeout(() => jugando && E.remark(G, 26, 0, 0, 0, 1, 0), 2600); }
+    if (!s.dicho && tCom <= 0 && d < 42) { s.dicho = 1; tCom = 4; E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); } else if (s.dicho === 1 && tCom <= 0 && d < 30) { s.dicho = 2; tCom = 6; if (Math.random() < .7) E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); }
+    if (tCanto <= 0 && d < 38 && (s.tipo === 'marcha' || s.tipo === 'pelea')) { tCanto = 3.4; E.remark(G, s.tipo === 'marcha' ? 29 : 30, s.x, s.y, 2.1, 0, Math.random() * 10 | 0); }
+  }
+  for (const b of suc.fiestas) if (!b.dicho && tCom <= 0 && Math.hypot(b.x - h[31], b.y - h[32]) < 26) { b.dicho = 1; tCom = 6; E.remark(G, 16, 0, 0, 0, 1, 0); } if (viaje.clima === 'lluvia' && !suc.llueve && tCom <= 0 && h[93] > 160) { suc.llueve = 1; tCom = 5; E.remark(G, 17, 0, 0, 0, 1, 0); }
+  if (nRu++ % 12 === 0) { const c = Math.cos(h[34]), s = Math.sin(h[34]), q = (tipo, o) => { const dx = o.x - h[31], dy = o.y - h[32], d = Math.hypot(dx, dy); return d < 80 && { tipo, d, pan: Math.max(-.9, Math.min(.9, (-dx * s + dy * c) / (d || 1))) }; }; ruidos = [...suc.lista.map(x => x.tipo === 'pozo' || x.tipo === 'caños' ? q('martillo', x) : x.tipo === 'marcha' ? q('bombos', x) : null), ...suc.fiestas.map(x => q('fiesta', x)), ...suc.bares.map(x => q('bar', x))].filter(Boolean); }
 }
 function novedades(h) {
   const c = k => { const a = ult[k] ?? h[k], r = h[k] !== a; ult[k] = h[k]; return r; }, mu = c(18), sa = c(19), ev = c(103), ch = c(12), rAnt = ult.racha ?? 0; ult.racha = h[102]; if (!jugando) return;
+  if (c(123)) { if (h[124] > 0) { avisar(t('inspMal', { n: h[124], p: num(h[124] * 250) }), 4200); temblar(.4, 200); } else avisar(t('inspBien'), 3200); } if (c(125) && h[125] > 0) setTimeout(() => jugando && avisar(t('vendedor'), 2600), 1800);
   if (mu) avisar(t('multa')); if (sa) avisar(t('salteada')); if (ev) { evento(`${t('e' + h[104])} +${num(h[105])}`); S.festejo(h[104]); } else if (rAnt >= 4 && h[102] === 0) evento(t('rachaNo'), true); if (ch) temblar(Math.min(1, .35 + h[11] / 10), 160 + Math.min(h[11], 8) * 40);
 }
 // Consejos del primer viaje, cada uno cuando hace falta.
@@ -106,21 +140,22 @@ function ejes(I, d) { const [off, f, N] = desdeBin(I, d), e = off('edges'), c = 
 function ponerLuz(d) { const T = mot.T, x = new T.Texture(d.luz); x.flipY = false; x.minFilter = T.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; mot.u.uLuz.value = x; const [a, b] = d.meta.limites; mot.u.uLuzR.value.set(a, b, d.luz.width * 2.5, d.luz.height * 2.5); }
 
 // ── Viajes ──
+let precargo = false; const todasLasFrases = () => [...Array(31).keys()].flatMap(k => frases(k));
 /** `juega` 1 es un viaje; 0 deja al colectivo andando solo detrás del menú. */
 async function empezar(juega, ramal = viaje.ramal, op = {}) {
   if (empezar.ya) return; empezar.ya = true;
   try {
     const R = RAMALES[ramal], modo = op.modo ?? elegido.modo, hora = op.hora ?? (elegido.hora === 'auto' ? R.noche ? 'noche' : 'dia' : elegido.hora), clima = op.clima ?? elegido.clima, semilla = op.semilla ?? (Math.random() * 2 ** 31 | 0);
     viaje = { ramal, modo, hora, clima, semilla, des: op.des }; if (juega) { S.prender(); S.dormir(false); } if (!MAPAS[R.mapa]?.bin) { $('espera').hidden = false; try { await traerMapa(R.mapa); } catch { tostada(t('noCarga')); return; } finally { $('espera').hidden = true; } }
-    ponerMapa(R.mapa); rec = MAPAS[R.mapa].recorridos[R.i]; if (!rec.traza) { rec.traza = new Path2D; for (let i = 0; i < rec.p.length; i += 3) rec.traza.lineTo(rec.p[i], rec.p[i + 1]); }
+    ponerMapa(R.mapa); suc = armarSucesos(MAPAS[R.mapa], MAPAS[R.mapa].recorridos[R.i], { semilla, noche: hora === 'noche' }); rec = suc.rec; tCanto = tCom = 0; mot.escena.poner(suc, mot.modelos); if (!rec.traza) { rec.traza = new Path2D; for (let i = 0; i < rec.p.length; i += 3) rec.traza.lineTo(rec.p[i], rec.p[i + 1]); }
     vistas(); const q = OF.route; F.set(rec.p, q.p); U[32 + q.i] = rec.p.length / 3; rec.paradas.forEach((p, i) => F.set([p.s, p.x, p.y, p.a], OF.halts.p + i * 4)); U[32 + OF.halts.i] = rec.paradas.length; rec.cruces.forEach((c, i) => { const o = OF.crosses.p + i * 3; F[o] = c[0]; U[o + 1] = c[1]; U[o + 2] = c[2]; }); U[32 + OF.crosses.i] = rec.cruces.length;
     // Onda verde a lo largo del recorrido.
     rec.cruces.forEach(c => { F[OF.nodes.p + c[1] * 5 + 4] = (((3 - c[0] / 7.5 + (c[2] ? 15 : 0)) % 30) + 30) % 30; });
-    const M = MODOS[modo]; E.options(G, clima === 'lluvia' ? 1 : clima === 'niebla' ? .15 : 0, M.bronca, M.tiempo, M.transito, M.libre ? 1 : 0, A.quieto ? 1 : 0);
+    ponerSucesos(suc, F, U, OF); const M = MODOS[modo]; E.options(G, clima === 'lluvia' ? 1 : clima === 'niebla' ? .15 : 0, M.bronca, M.tiempo, M.transito, M.libre ? 1 : 0, A.quieto ? 1 : 0);
     E.init(G, semilla, juega, hora === 'noche' ? 1 : 0, Math.max(8, rec.paradas[0].s - 42)); vistas(); mot.ponerRecorrido(rec, hora, clima); mot.cartel('1010  ' + rec.paradas.at(-1).n.toUpperCase());
-    ult = {}; vistos = {}; for (const k in viejoT) delete viejoT[k]; S.olvidar(); globos.forEach(g => g.hidden = true); $('aviso').style.opacity = $('evento').style.opacity = 0; clearTimeout(terminar.t); terminar.t = 0; jugando = juega === 1; enPausa = foto = false; acc = 0; soltar(); salto = true; cur.n = -1; Object.assign(mirada, { x: 0, y: 0, zoom: 1, quieta: 9 }); objs = Pr.objetivos(semilla, rec.paradas.length, modo); if (jugando) cam = leer('camara', 0); entra = jugando && !A.quieto ? DURA : 0; pasa = null; mando = { s: 0, g: 0, f: 0 };
-    $('hud').hidden = !jugando; $('inicio').hidden = jugando; $('fin').hidden = true; $('dfoto').hidden = true; $('cReloj').hidden = modo === 'paseo'; nCajas = 0;
-    if (jugando) { document.activeElement?.blur?.(); avisar(t('arranca'), 2600); pasoT = leer('visto') ? 9 : 0; esperaT = 2.8; if (pasoT === 9) setTimeout(() => jugando && avisar(clima === 'lluvia' ? t('c5') : t('objetivos') + ': ' + objs.map(textoObj).join(' · '), 5200), 2900); velar(true); } else { S.dormir(true); velar(false); pintarMenu(); }
+    ult = {}; vistos = {}; for (const k in viejoT) delete viejoT[k]; S.olvidar(); globos.forEach(g => g.hidden = true); $('aviso').style.opacity = $('evento').style.opacity = 0; clearTimeout(terminar.t); terminar.t = 0; jugando = juega === 1; enPausa = foto = false; acc = 0; soltar(); salto = true; cur.n = -1; Object.assign(mirada, { x: 0, y: 0, zoom: 1, quieta: 9 }); objs = Pr.objetivos(semilla, rec.paradas.length, modo); if (jugando) cam = leer('camara', 0) === 2 ? 1 : leer('camara', 0); entra = jugando && !A.quieto ? DURA : 0; pasa = null; mando = { s: 0, g: 0, f: 0 };
+    $('hud').hidden = !jugando; $('inicio').hidden = jugando || op.prep; $('prep').hidden = jugando || !op.prep; $('colado').hidden = $('luz').hidden = true; $('fin').hidden = true; $('dfoto').hidden = true; $('cReloj').hidden = modo === 'paseo'; nCajas = 0;
+    if (jugando) { document.activeElement?.blur?.(); avisar(t('arranca'), 2600); pasoT = leer('visto') ? 9 : 0; esperaT = 2.8; if (pasoT === 9) setTimeout(() => jugando && avisar(clima === 'lluvia' ? t('c5') : t('objetivos') + ': ' + objs.map(textoObj).join(' · '), 5200), 2900); velar(true); if (!precargo) { precargo = true; setTimeout(() => S.precargar(todasLasFrases()), 7000); } } else { S.dormir(true); velar(false); pintarMenu(); }
   } finally { empezar.ya = false; }
 }
 const textoObj = o => t(o.id === 'choques' && o.n === 0 ? 'o_choques0' : 'o_' + o.id, { n: o.n, p: queja(2) });
@@ -152,12 +187,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pau
 let vela = null; async function velar(v) { try { if (v && !vela && navigator.wakeLock) { vela = await navigator.wakeLock.request('screen'); vela.addEventListener('release', () => vela = null); } else if (!v) { vela?.release(); vela = null; } } catch { vela = null; } }
 
 // ── Mandos ──
-const cambiarCam = () => { const de = cam; cam = (cam + 1) % 4; guardar('camara', cam); entra = 0; pasa = !A.quieto && ult.ojo ? { de: ult.ojo, t: 0, adentro: de === 0 } : null; cur.n = -1; Object.assign(mirada, { x: 0, y: 0 }); avisar(t('cam' + cam), 1500); };
+const cambiarCam = () => { const de = cam; cam = { 0: 1, 1: 3, 3: 0 }[cam] ?? 1; guardar('camara', cam); entra = 0; pasa = !A.quieto && ult.ojo ? { de: ult.ojo, t: 0, adentro: de === 0 } : null; cur.n = -1; Object.assign(mirada, { x: 0, y: 0 }); avisar(t('cam' + cam), 1500); };
 const sonido = () => { S.silenciar(!S.estaMudo()); avisar(t(S.estaMudo() ? 'silencio' : 'conSonido'), 1400); };
 const radio = () => { const i = S.EMISORAS.indexOf(A.emisora); poner('emisora', S.EMISORAS[(i + 1) % S.EMISORAS.length]); avisar(A.emisora === 'apagada' ? t('radioNo') : t(A.emisora), 1500); };
-const bocina = () => { if (!tocando) S.bocina(); tocando = true; }, suelta = () => { tocando = false; };
-enchufar({ bocina, suelta, camara: cambiarCam, radio, sonido, pausa: pausar, foto: entrarFoto }, () => jugando && !enPausa && !document.querySelector('dialog[open]'));
-for (const [i, f] of [['bCam', cambiarCam], ['bRad', radio], ['bPau', pausar]]) $(i).onclick = e => { e.currentTarget.blur(); f(); }; $('bBoc').onpointerdown = e => { bocina(); setTimeout(suelta, 450); }; $('bBoc').onclick = e => { if (e.detail === 0) { bocina(); setTimeout(suelta, 450); } e.currentTarget.blur(); };
+const bocina = () => { if (!tocando) S.bocina(true); tocando = true; }, suelta = () => { if (tocando) S.bocina(false); tocando = false; };
+enchufar({ bocina, suelta, camara: cambiarCam, radio, sonido, pausa: pausar, foto: entrarFoto, si: () => decidir(1), no: () => decidir(0) }, () => jugando && !enPausa && !document.querySelector('dialog[open]'));
+for (const [i, f] of [['bCam', cambiarCam], ['bRad', radio], ['bPau', pausar]]) $(i).onclick = e => { e.currentTarget.blur(); f(); }; $('bBoc').onpointerdown = e => { bocina(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { } }; for (const q of ['pointerup', 'pointercancel', 'lostpointercapture']) $('bBoc').addEventListener(q, suelta); $('bBoc').onclick = e => { if (e.detail === 0) { bocina(); setTimeout(suelta, 450); } e.currentTarget.blur(); };
 
 // ── Rendimiento ──
 /** Qué placa está dibujando. Si es un programa y no una placa, el juego va a andar trabado en cualquier calidad. */
@@ -171,26 +206,29 @@ function medidor(dt, cpu) {
 
 // ── Ritmo ──
 // El juego avanza siempre a 60 pasos por segundo. Lo que se dibuja es un punto intermedio entre los dos últimos pasos.
-const caja = () => { const b = new ArrayBuffer(OF.v.p * 4 - OF.hud.p * 4); return { n: -1, f: new Float32Array(b), u: new Uint32Array(b) }; }; let prev = caja(), cur = caja(), mez = caja();
+const caja = () => { const b = new ArrayBuffer(OF.props.p * 4 - OF.hud.p * 4); return { n: -1, f: new Float32Array(b), u: new Uint32Array(b) }; }; let prev = caja(), cur = caja(), mez = caja();
 const D = Object.fromEntries(['hud', 'inst', 'cars', 'parts', 'lamp'].map(k => [k, OF[k].p - OF.hud.p])), LERP = [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 90, 91, 92, 140, 141, 142, 143, 144, 145], giro = x => x - Math.round(x / (2 * Math.PI)) * 2 * Math.PI;
-function copiar() { const n = E.draw(G, cam === 3 ? 1 : jugando || !$('fin').hidden ? cam : 1); vistas(); [prev, cur] = [cur, prev]; cur.n = n; cur.u.set(U.subarray(OF.hud.p, OF.v.p)); }
+function copiar() { const n = E.draw(G, cam === 3 ? 1 : jugando || !$('fin').hidden ? cam : 1); vistas(); [prev, cur] = [cur, prev]; cur.n = n; cur.u.set(U.subarray(OF.hud.p, OF.props.p)); }
 function mezclar(k) {
   const a = prev.f, b = cur.f, m = mez.f; mez.u.set(cur.u); mez.n = cur.n; if (prev.n < 0 || Math.hypot(a[31] - b[31], a[32] - b[32]) > 4) return mez;
   for (const i of LERP) m[i] = a[i] + (b[i] - a[i]) * k; m[34] = a[34] + giro(b[34] - a[34]) * k;
   // La gente se busca por su número, porque el orden cambia cuando alguien se va.
   let q0 = 0; for (let i = 0, o = D.inst; i < cur.n; i++, o += 10) { const id = b[o + 6]; while (q0 < prev.n && a[D.inst + q0 * 10 + 6] < id && a[D.inst + q0 * 10 + 6] >> 4 < 190) q0++; let p = D.inst + q0 * 10; if (a[p + 6] !== id) { if (i === 0 && a[D.inst + 6] === id) p = D.inst; else continue; } if (a[p + 4] !== b[o + 4] || Math.abs(a[p] - b[o]) + Math.abs(a[p + 1] - b[o + 1]) > 1.2) continue; for (const q of [0, 1, 2, 5, 8, 9]) m[o + q] = a[p + q] + (b[o + q] - a[p + q]) * k; m[o + 3] = a[p + 3] + giro(b[o + 3] - a[p + 3]) * k; if (i === 0 && id >> 4 === 190) q0 = 1; }
-  for (let i = 0, o = D.cars; i < 96; i++, o += 32) { if (!cur.u[o] || !prev.u[o] || Math.abs(a[o + 2] - b[o + 2]) + Math.abs(a[o + 3] - b[o + 3]) > 3) continue; m[o + 2] = a[o + 2] + (b[o + 2] - a[o + 2]) * k; m[o + 3] = a[o + 3] + (b[o + 3] - a[o + 3]) * k; m[o + 4] = a[o + 4] + giro(b[o + 4] - a[o + 4]) * k; for (const q of [8, 13, 31]) m[o + q] = a[o + q] + (b[o + q] - a[o + q]) * k; } return mez;
+  for (let i = 0, o = D.cars; i < 150; i++, o += 32) { if (!cur.u[o] || !prev.u[o] || Math.abs(a[o + 2] - b[o + 2]) + Math.abs(a[o + 3] - b[o + 3]) > 3) continue; m[o + 2] = a[o + 2] + (b[o + 2] - a[o + 2]) * k; m[o + 3] = a[o + 3] + (b[o + 3] - a[o + 3]) * k; m[o + 4] = a[o + 4] + giro(b[o + 4] - a[o + 4]) * k; for (const q of [8, 13, 31]) m[o + q] = a[o + q] + (b[o + q] - a[o + q]) * k; } return mez;
 }
 // Resolución dinámica: baja rápido si no llega y sube de a poco cuando sobra.
-let auto = 1, med = 16, mal = 0, bien = 0, cerrojo = 0, avisado = false;
+let auto = 1, med = 16, mal = 0, bien = 0, cerrojo = 0, avisado = false, prueba = null;
 function medir(dt) {
-  if (dt > .25 || !A.resAuto) return; med += (dt * 1000 - med) * .08; const meta = A.tope === 30 ? 33.4 : 16.8; cerrojo -= dt; if (med > meta * 1.28) { mal += dt; bien = 0; } else { mal = Math.max(0, mal - dt * 2); bien = med < meta * 1.06 ? bien + dt : 0; }
-  if (mal > 1.3) { mal = 0; if (auto > .55) { auto = Math.max(.5, auto * .86); cerrojo = 25; talle(); } else if (!avisado && A.calidad !== 'baja') { avisado = true; tostada(t('sugBaja'), 6000); } } if (bien > 6 && auto < 1 && cerrojo <= 0) { bien = 0; auto = Math.min(1, auto * 1.1); talle(); }
+  if (dt > .25 || !A.resAuto) return; med += (dt * 1000 - med) * .08; const meta = A.tope === 30 ? 33.4 : 16.8; cerrojo -= dt;
+  // Si bajar la resolución no mejoró nada, el problema es otro: se vuelve a la imagen nítida.
+  if (prueba && (prueba.t -= dt) <= 0) { if (med > prueba.med * .92) { auto = prueba.antes; cerrojo = 90; talle(); if (!avisado && A.calidad !== 'baja') { avisado = true; tostada(t('sugBaja'), 6000); } } prueba = null; mal = 0; }
+  if (med > meta * 1.28) { mal += dt; bien = 0; } else { mal = Math.max(0, mal - dt * 2); bien = med < meta * 1.06 ? bien + dt : 0; }
+  if (mal > 1.5 && !prueba && cerrojo <= 0 && auto > .71) { mal = 0; prueba = { antes: auto, med, t: 2.6 }; auto = Math.max(.7, auto * .84); talle(); } if (bien > 6 && auto < 1 && cerrojo <= 0) { bien = 0; auto = Math.min(1, auto * 1.1); talle(); }
 }
 function talle() { mot.escala = A.resolucion * auto; mot.talle(innerWidth, innerHeight); nCajas = 0; }
 addEventListener('resize', () => mot?.comp && talle());
 
-const menuAbierto = () => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); return d ?? (foto ? $('dfoto') : !$('fin').hidden ? $('fin') : !$('inicio').hidden ? $('inicio') : null); };
+const menuAbierto = () => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); return d ?? (foto ? $('dfoto') : !$('fin').hidden ? $('fin') : !$('prep').hidden ? $('prep') : !$('inicio').hidden ? $('inicio') : null); };
 let falta = 0;
 function cuadro(ahora) {
   requestAnimationFrame(cuadro); if (!listo || parado || document.hidden) return; if (A.tope && ahora - antes < 1000 / A.tope - 2) return; const dt = Math.min((ahora - antes) / 1000, .1); antes = ahora; if (dt <= 0) return; joystick(menuAbierto());
@@ -199,7 +237,7 @@ function cuadro(ahora) {
 let mando = { s: 0, g: 0, f: 0 };
 function avanzar(piloto) {
   if (jugando) mando = leerMandos(PASO, Math.abs(hud()[5]) > 2); const m = jugando ? mando : { s: 0, g: 0, f: 0 }; E.step(G, m.s, m.g, m.f, (tocando ? 1 : 0) | (piloto ? 2 : 0) | (A.volanteAsist ? 4 : 0) | (A.acelAuto ? 8 : 0) | (A.frenoAsist ? 16 : 0)); const h = hud(); falta += PASO;
-  if (h[0] === 4 && !empezar.ya && !jugando && $('fin').hidden) empezar(0, viaje.ramal); else if (jugando && h[0] > 1 && h[0] < 4 && $('fin').hidden && !terminar.t) terminar.t = setTimeout(() => { terminar.t = 0; if (jugando) terminar(hud().slice()); }, h[0] === 3 ? 900 : 1500);
+  if (h[0] === 4 && !empezar.ya && !jugando && $('fin').hidden) empezar(0, viaje.ramal, { prep: !$('prep').hidden, hora: viaje.hora, clima: viaje.clima }); else if (jugando && h[0] > 1 && h[0] < 4 && $('fin').hidden && !terminar.t) terminar.t = setTimeout(() => { terminar.t = 0; if (jugando) terminar(hud().slice()); }, h[0] === 3 ? 900 : 1500);
 }
 // Entrada de cada viaje y cambios de cámara: la vista viaja en vez de saltar.
 let entra = 0, pasa = null; const DURA = 3.2, lerp = (a, b, k) => a + (b - a) * k, blando = k => k * k * (3 - 2 * k);
@@ -220,19 +258,35 @@ function ojo(h, vista) {
 function pintar(dt = 0) {
   if (cur.n < 0) copiar(); const M = mezclar(enPausa ? 1 : Math.min(1, acc / PASO)), f = M.f, h = f.subarray(0, 256), c = jugando || !$('fin').hidden ? cam : 1, as = innerWidth / innerHeight, v = viajar(h, ojo(h, c === 3 ? 1 : c), jugando && !enPausa ? dt : 0), vel = A.quieto ? 0 : Math.min(Math.abs(h[5]) / 17, 1) * 3;
   const fov = foto ? +$('fLente').value : c === 0 ? Math.min(86, Math.max(56, 56 * 1.45 / Math.max(as, .75))) : c === 3 ? 62 + vel : c === 1 ? Math.min(72, 52 / Math.min(1, Math.max(as, .72)) + vel) : 52, p = jugando && h[0] === 1 && !foto ? rec.paradas[h[9]] : null; if (foto) for (let k = 0; k < 12; k++) f[153 + k * 4] = 0;
-  const k = mot.cuadro({ hud: h, inst: f.subarray(D.inst, D.inst + M.n * 10), n: M.n, cars: { f: f.subarray(D.cars, D.parts), u: M.u.subarray(D.cars, D.parts), n: 96, w: 32 }, parts: { f: f.subarray(D.parts, D.lamp), u: M.u.subarray(D.parts, D.lamp), n: 160, w: 10 }, lamp: M.u.subarray(D.lamp), fov, parada: p && { x: p.x, y: p.y, a: p.a }, salto }, v, enPausa ? 0 : dt); salto = false;
-  if (foto) return; vp = k.projectionMatrix.clone().multiply(k.matrixWorldInverse).elements; if (jugando) { tablero(h); consejos(h, dt); } dibujarGlobos(h, innerWidth, innerHeight); novedades(h); S.sonar(h, jugando ? Math.max(mando.g, A.acelAuto && h[5] > .5 ? .5 : 0) : 0, { jugando, cam, lluvia: viaje.clima === 'lluvia', mojado: viaje.clima === 'lluvia', reloj: mot.reloj }, dt);
+  const k = mot.cuadro({ hud: h, inst: f.subarray(D.inst, D.inst + M.n * 10), n: M.n, cars: { f: f.subarray(D.cars, D.parts), u: M.u.subarray(D.cars, D.parts), n: 150, w: 32 }, parts: { f: f.subarray(D.parts, D.lamp), u: M.u.subarray(D.parts, D.lamp), n: 160, w: 10 }, lamp: M.u.subarray(D.lamp), fov, parada: p && { x: p.x, y: p.y, a: p.a }, salto, mem: { f: F, u: U, props: OF.props.p } }, v, enPausa ? 0 : dt); salto = false;
+  if (foto) return; vp = k.projectionMatrix.clone().multiply(k.matrixWorldInverse).elements; if (jugando) { tablero(h); consejos(h, dt); calleViva(h, dt); F[OF.ask.p + 4] = mirada.x; } dibujarGlobos(h, innerWidth, innerHeight); novedades(h); S.sonar(h, jugando ? Math.max(mando.g, A.acelAuto && h[5] > .5 ? .5 : 0) : 0, { jugando, cam, lluvia: viaje.clima === 'lluvia', mojado: viaje.clima === 'lluvia', reloj: mot.reloj, escena: ruidos }, dt);
 }
 
 // ── Menú ──
 const ic = d => svg(d); document.querySelectorAll('dialog .x').forEach(b => { b.append(ic(NO)); b.onclick = () => b.closest('dialog').close(); }); document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dpausa') d.close(); }));
-function segmento(k, op) { const f = el('fieldset', { className: 'grupo' }, el('legend', { textContent: t(k) })), s = el('div', { className: 'seg' }); for (const [v, x] of op) { const i = el('input', { type: 'radio', name: 'op_' + k, value: v, checked: elegido[k] === v }); i.onchange = () => { elegido[k] = v; guardar('elegido', elegido); $('dModo').textContent = t('d' + elegido.modo[0].toUpperCase() + elegido.modo.slice(1)); if (k !== 'modo') empezar(0, viaje.ramal).then(() => document.querySelector(`input[name=op_${k}]:checked`)?.focus()); }; s.append(el('label', {}, i, el('span', { textContent: t(x) }))); } f.append(s); return f; }
+const MODO_D = () => t('d' + elegido.modo[0].toUpperCase() + elegido.modo.slice(1)), horaDe = i => elegido.hora === 'auto' ? RAMALES[i].noche ? 'noche' : 'dia' : elegido.hora;
+function segmento(k, op, cual = elegido[k]) { const f = el('fieldset', { className: 'grupo' }, el('legend', { textContent: t(k) })), s = el('div', { className: 'seg' }); for (const [v, x] of op) { const i = el('input', { type: 'radio', name: 'op_' + k, value: v, checked: cual === v }); i.onchange = () => { elegido[k] = v; guardar('elegido', elegido); $('dModo').textContent = MODO_D(); if (k !== 'modo') { viaje.hora = horaDe(prepara.i); viaje.clima = elegido.clima; mot.luces(viaje.hora, viaje.clima); } }; s.append(el('label', {}, i, el('span', { textContent: t(x) }))); } f.append(s); return f; }
 function pintarMenu() {
-  if (!RAMALES.length) return; $('ramales').replaceChildren(...RAMALES.map((r, i) => { const p = Pr.P.ramales[i], b = el('button', { onclick: () => empezar(1, i) }, el('b', { textContent: r.n }), el('span', { textContent: t('r' + i) || r.d }), el('em', {}, estrellas(p?.estrellas ?? 0), el('small', { textContent: p?.puntos ? `${t('record')}: ${num(p.puntos)}` : t('sinRecord') }))); return b; }));
-  $('opciones').replaceChildren(segmento('modo', [['recorrido', 'recorrido'], ['pico', 'pico'], ['paseo', 'paseo']]), segmento('hora', [['auto', 'delRamal'], ['dia', 'dia'], ['tarde', 'tarde'], ['noche', 'noche']]), segmento('clima', [['despejado', 'despejado'], ['lluvia', 'lluvia'], ['niebla', 'niebla']])); $('dModo').textContent = t('d' + elegido.modo[0].toUpperCase() + elegido.modo.slice(1));
-  const d = Pr.desafio(), m = Pr.P.desafios[d.fecha]; $('bDes').textContent = t('desafio') + (m ? ` · ${num(m)}` : ''); $('bDes').title = `${RAMALES[d.ramal].n} · ${t(d.modo)} · ${t(d.hora)} · ${t(d.clima)}`;
-  $('ayuda').textContent = document.body.classList.contains('touch') ? t('ayudaT') : t('ayudaK');
+  if (!RAMALES.length) return; $('ramales').replaceChildren(...RAMALES.map((r, i) => { const p = Pr.P.ramales[i]; return el('button', { onclick: () => prepara(i) }, el('b', { textContent: r.n }), el('span', { textContent: t('r' + i) || r.d }), el('em', {}, estrellas(p?.estrellas ?? 0), el('small', { textContent: p?.puntos ? `${t('record')}: ${num(p.puntos)}` : t('sinRecord') }))); }));
+  const d = Pr.desafio(), m = Pr.P.desafios[d.fecha]; $('bDes').textContent = t('desafio') + (m ? ` · ${num(m)}` : ''); $('bDes').title = `${RAMALES[d.ramal].n} · ${t(d.modo)} · ${t(d.hora)} · ${t(d.clima)}`; $('ayuda').textContent = document.body.classList.contains('touch') ? t('ayudaT') : t('ayudaK'); if (!$('prep').hidden) pintarPrep();
 }
+/** La pantalla de un recorrido: su mapa y cómo se quiere jugar. */
+async function prepara(i) { prepara.i = i; $('inicio').hidden = true; $('prep').hidden = false; pintarPrep(); $('pVa').disabled = true; if (viaje.ramal !== i || viaje.hora !== horaDe(i) || viaje.clima !== elegido.clima) await empezar(0, i, { prep: true, hora: horaDe(i) }); $('pVa').disabled = false; pintarPrep(); $('pVa').focus({ preventScroll: true }); }
+function pintarPrep() {
+  const i = prepara.i, r = RAMALES[i], p = Pr.P.ramales[i], d = MAPAS[r.mapa], R = d?.recorridos[r.i]; $('pNom').textContent = r.n; $('pDes').textContent = t('r' + i) || r.d; $('pEst').replaceChildren(estrellas(p?.estrellas ?? 0), el('span', { textContent: p?.puntos ? `${t('record')}: ${num(p.puntos)}` : t('sinRecord') }), ...(R ? [el('span', { textContent: `${(R.p.at(-1) / 1000).toLocaleString(A.idioma === 'en' ? 'en-US' : 'es-AR', { maximumFractionDigits: 1 })} km · ${R.paradas.length} ${t('paradasN')}` })] : []));
+  $('opciones').replaceChildren(segmento('modo', [['recorrido', 'recorrido'], ['pico', 'pico'], ['paseo', 'paseo']]), segmento('hora', [['dia', 'dia'], ['tarde', 'tarde'], ['noche', 'noche']], horaDe(i)), segmento('clima', [['despejado', 'despejado'], ['lluvia', 'lluvia'], ['niebla', 'niebla']])); $('dModo').textContent = MODO_D(); if (R) dibujarRuta($('ruta'), d, R);
+}
+/** Dibuja el mapa de un recorrido con sus calles, sus paradas y los nombres. */
+function dibujarRuta(c, d, R) {
+  const dp = Math.min(2, devicePixelRatio || 1), W = c.clientWidth || 480, H = c.clientHeight || 360; c.width = W * dp; c.height = H * dp; const x = c.getContext('2d'); d.trazos ??= trazos(new Uint32Array(d.bin), d); let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (let i = 0; i < R.p.length; i += 3) { a = Math.min(a, R.p[i]); e = Math.max(e, R.p[i]); b = Math.min(b, R.p[i + 1]); f = Math.max(f, R.p[i + 1]); }
+  // Si el recorrido es más alto que ancho y el cuadro es apaisado, se acuesta para aprovechar el lugar.
+  const gira = (f - b) > (e - a) !== H > W, an = gira ? f - b : e - a, al = gira ? e - a : f - b, k = Math.min((W - 90) / an, (H - 70) / al), P = (X, Y) => gira ? [W / 2 + (Y - (b + f) / 2) * k, H / 2 - (X - (a + e) / 2) * k] : [W / 2 + (X - (a + e) / 2) * k, H / 2 + (Y - (b + f) / 2) * k];
+  x.scale(dp, dp); x.fillStyle = COLORES.fondo; x.fillRect(0, 0, W, H); x.save(); gira ? x.transform(0, -k, k, 0, W / 2 - (b + f) / 2 * k, H / 2 + (a + e) / 2 * k) : x.transform(k, 0, 0, k, W / 2 - (a + e) / 2 * k, H / 2 - (b + f) / 2 * k); pintarBarrio(x, d, 1.5 / k); x.restore();
+  const g = GUIAS[A.guia] ?? GUIAS.celeste; for (const [w, s] of [[13, '#fff'], [10, '#1d1726'], [6, '#e3182d']]) { x.strokeStyle = s; x.lineWidth = w; x.lineCap = x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i < R.p.length; i += 3) x.lineTo(...P(R.p[i], R.p[i + 1])); x.stroke(); }
+  const ocu = []; R.paradas.forEach((q, i) => { const [X, Y] = P(q.x, q.y); ocu.push([X - 7, Y - 7, 14, 14]); }); R.paradas.forEach((q, i) => { const [X, Y] = P(q.x, q.y), ex = i === 0 || i === R.paradas.length - 1; x.fillStyle = ex ? '#cf2233' : '#1b3f93'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.arc(X, Y, ex ? 8 : 6, 0, 7); x.fill(); x.stroke(); });
+  [...R.paradas.keys()].sort((m, n) => (n === 0 || n === R.paradas.length - 1) - (m === 0 || m === R.paradas.length - 1)).forEach(i => { const q = R.paradas[i], [X, Y] = P(q.x, q.y), ex = i === 0 || i === R.paradas.length - 1; x.font = `${ex ? 800 : 700} ${ex ? 14 : 12}px Archivo,sans-serif`; const w = x.measureText(q.n).width + 10, h = 19; for (const [dx, dy] of [[12, -h / 2], [-w - 12, -h / 2], [-w / 2, -h - 11], [-w / 2, 11], [-10, -h - 11], [-10, 11], [10 - w, -h - 11], [10 - w, 11]]) { const r = [X + dx, Y + dy, w, h]; if (r[0] < 4 || r[1] < 4 || r[0] + w > W - 4 || r[1] + h > H - 4 || ocu.some(o => r[0] < o[0] + o[2] && o[0] < r[0] + w && r[1] < o[1] + o[3] && o[1] < r[1] + h)) continue; ocu.push(r); x.fillStyle = '#fffdf6e8'; x.beginPath(); x.roundRect(...r, 5); x.fill(); x.fillStyle = '#1d1726'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(q.n, r[0] + 5, r[1] + h / 2 + 1); break; } });
+}
+$('pVa').onclick = () => empezar(1, prepara.i, { hora: horaDe(prepara.i) }); $('pVol').onclick = () => { $('prep').hidden = true; $('inicio').hidden = false; pintarMenu(); $('ramales').children[prepara.i]?.focus({ preventScroll: true }); }; addEventListener('resize', () => { if (!$('prep').hidden) pintarPrep(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && !$('prep').hidden && !document.querySelector('dialog[open]')) $('pVol').click(); });
 $('bDes').onclick = () => { const d = Pr.desafio(); empezar(1, d.ramal, { ...d, des: d.fecha }); };
 $('verCred').onclick = async () => { const p = $('dcred').querySelector('pre'); if (!p.textContent) try { const r = await fetch('creditos.txt'); if (!r.ok) throw 0; p.textContent = await r.text(); } catch { p.textContent = t('noCarga'); } $('dcred').showModal(); };
 const hex = c => '#' + c.toString(16).padStart(6, '0'), franja = l => `<svg viewBox="0 0 200 54" preserveAspectRatio="none" aria-hidden="true"><rect width="200" height="54" fill="${hex(l.techo ?? 0xfff6e0)}"/><g><rect y="22" width="200" height="16" fill="${hex(l.a ?? 0x1b3f93)}"/><rect y="38" width="200" height="16" fill="${hex(l.b ?? 0xcf2233)}"/><path d="M0 30q12-9 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0" fill="none" stroke="#f4c431" stroke-width="2.4"/></g></svg>`;
@@ -278,9 +332,9 @@ alCambiar(aplicar);
 /** Prepara todos los sombreadores y sube las texturas antes de mostrar el menú, para que no haya tirones la primera vez que aparece algo. */
 async function calentar() {
   const ocultos = []; mot.esc.traverse(o => { if (!o.visible) { ocultos.push(o); o.visible = true; } }); try { await Promise.race([mot.r.compileAsync(mot.esc, mot.cam), new Promise(r => setTimeout(r, 12000))]); } catch { } ocultos.forEach(o => o.visible = false);
-  const c = cam; for (const v of [0, 1]) { cam = v; cur.n = -1; salto = true; copiar(); const M = mezclar(1); mot.cuadros = 0; mot.cuadro({ hud: M.f.subarray(0, 256), inst: M.f.subarray(D.inst, D.inst + M.n * 10), n: M.n, cars: { f: M.f.subarray(D.cars, D.parts), u: M.u.subarray(D.cars, D.parts), n: 96, w: 32 }, parts: { f: M.f.subarray(D.parts, D.lamp), u: M.u.subarray(D.parts, D.lamp), n: 160, w: 10 }, lamp: M.u.subarray(D.lamp), fov: 60, parada: null, salto: true }, v, 0); await new Promise(r => setTimeout(r)); } cam = c; cur.n = -1; salto = true;
+  const c = cam; for (const v of [0, 1]) { cam = v; cur.n = -1; salto = true; copiar(); const M = mezclar(1); mot.cuadros = 0; mot.cuadro({ hud: M.f.subarray(0, 256), inst: M.f.subarray(D.inst, D.inst + M.n * 10), n: M.n, cars: { f: M.f.subarray(D.cars, D.parts), u: M.u.subarray(D.cars, D.parts), n: 150, w: 32 }, parts: { f: M.f.subarray(D.parts, D.lamp), u: M.u.subarray(D.parts, D.lamp), n: 160, w: 10 }, lamp: M.u.subarray(D.lamp), fov: 60, parada: null, salto: true, mem: { f: F, u: U, props: OF.props.p } }, v, 0); await new Promise(r => setTimeout(r)); } cam = c; cur.n = -1; salto = true;
 }
-function fallo(x) { $('carga').hidden = false; $('menu').hidden = true; $('inicio').hidden = false; $('hud').hidden = true; $('cargaT').textContent = x; $('riel').hidden = true; $('reintentar').hidden = false; } $('reintentar').onclick = () => location.reload();
+function fallo(x) { $('carga').hidden = false; $('menu').hidden = true; $('inicio').hidden = false; $('hud').hidden = $('prep').hidden = true; $('cargaT').textContent = x; $('riel').hidden = true; $('reintentar').hidden = false; } $('reintentar').onclick = () => location.reload();
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); parado = true; S.dormir(true); document.querySelectorAll('dialog[open]').forEach(d => d.close()); fallo(t('perdio')); });
 async function abrir() {
   aplicar(); try {
@@ -295,5 +349,5 @@ async function abrir() {
   } catch (e) { console.error(e); fallo(t(/WebGL/.test(e.message) ? 'noGl' : 'noCarga')); }
 }
 // Para probar desde la consola y desde `pruebas/`.
-window.BONDI = { avanzar: p => { avanzar(p); copiar(); }, pintar, empezar, hud, mot: () => mot, parar: v => parado = v, camara: v => { cam = v; entra = 0; pasa = null; salto = true; cur.n = -1; copiar(); }, terminar: () => terminar(hud().slice()), listo: () => listo, rec: () => rec, viaje: () => viaje, ajuste: poner, ajustes: A, pausar, foto: entrarFoto, mirada, pasos: () => abrir.pasos, auto: () => auto, conPad };
+window.BONDI = { avanzar: p => { avanzar(p); copiar(); }, pintar, empezar, hud, mot: () => mot, parar: v => parado = v, camara: v => { cam = v; entra = 0; pasa = null; salto = true; cur.n = -1; copiar(); }, terminar: () => terminar(hud().slice()), listo: () => listo, rec: () => rec, sucesos: () => suc, prepara, viaje: () => viaje, ajuste: poner, ajustes: A, pausar, foto: entrarFoto, mirada, pasos: () => abrir.pasos, auto: () => auto, conPad };
 abrir();

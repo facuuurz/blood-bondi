@@ -35,8 +35,8 @@
     <div class="cartel"><small id="prox0"></small><b id="prox"></b><span id="dist"></span></div>
     <div class="chips">
       <div><span id="nPas">0</span> <i data-t="aBordo"></i></div><div><span id="nPut">0</span> <i id="iPut"></i></div><div id="cReloj"><span id="reloj"></span></div>
-      <div id="semaforo" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path id="sForma"/></svg><span id="sTexto"></span></div>
     </div>
+    <div id="luz" class="luz" hidden><span class="caja"><i></i><i></i><i></i></span><span><b id="luzT"></b><small id="luzS"></small></span></div>
     <div id="bronca"><p data-t="bronca"></p><div><i></i></div></div>
   </div>
   <div id="derecha">
@@ -51,6 +51,7 @@
   <div id="velo"><div><b id="vel">0</b><i>km/h</i></div><div><b id="pts">0</b><i data-t="puntos"></i></div><div id="cRacha"><b id="mult">×1</b><i><span data-t="racha"></span> <span id="nRacha">0</span></i></div></div>
   <div id="globos" aria-hidden="true"></div>
   <div id="centro"><div id="aviso"></div><div id="evento" aria-hidden="true"></div></div>
+  <div id="colado" role="group" hidden><p data-t="coladoT"></p><div class="barra"><i id="cBarra"></i></div><div><button class="bot" id="cSi"><span data-t="dejar"></span> <kbd>E</kbd></button><button class="bot rojo" id="cNo"><span data-t="bajar"></span> <kbd>Q</kbd></button></div></div>
   <div id="tactil">
     <div id="volante"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="aro"><circle cx="50" cy="50" r="41" fill="none" stroke="#17141c" stroke-width="13"/><circle cx="50" cy="50" r="41" fill="none" stroke="#fff6" stroke-width="2"/><path d="M50 50V88M50 50L17 31M50 50L83 31" stroke="#c9ced6" stroke-width="7"/><circle cx="50" cy="50" r="12" fill="#cf2233" stroke="#f4c431" stroke-width="3"/></g></svg></div>
     <div id="flechasT"><button class="pedal" id="izq" data-ta="izquierda"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="pedal" id="der" data-ta="derecha"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -65,8 +66,6 @@
   <div id="carga"><div id="cargaT" role="status"></div><div id="riel"><i id="barra"></i></div><button class="bot rojo" id="reintentar" data-t="reintentar" hidden></button></div>
   <div id="menu" hidden>
     <div id="ramales"></div>
-    <div id="opciones"></div>
-    <p id="dModo"></p>
     <div id="acciones">
       <button class="bot oro" id="bDes"></button><button class="bot" id="bTal" data-t="taller"></button><button class="bot" id="bLog" data-t="logros"></button><button class="bot" id="bAju" data-t="ajustes"></button><button class="bot" id="bIns" data-t="instalar" hidden></button>
     </div>
@@ -75,6 +74,14 @@
   <div id="espera" role="status" hidden data-t="barrio"></div>
   <p id="cred"><span data-t="credito"></span> <button id="verCred" type="button" data-t="creditos"></button></p>
 </main>
+
+<section class="pantalla" id="prep" aria-labelledby="pNom" hidden>
+  <div id="pCaja">
+    <canvas id="ruta" role="img" data-ta="mapa"></canvas>
+    <div id="pDer"><h2 id="pNom"></h2><p id="pDes"></p><div id="pEst"></div><div id="opciones"></div><p id="dModo"></p>
+      <div id="pBot"><button class="bot gris" id="pVol" data-t="volver"></button><button class="bot rojo" id="pVa" data-t="empezarR"></button></div></div>
+  </div>
+</section>
 
 <section class="pantalla" id="fin" hidden>
   <div id="boleto" role="dialog" aria-labelledby="fTit">
