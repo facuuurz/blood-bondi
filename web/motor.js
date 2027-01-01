@@ -2,14 +2,29 @@
 // Ejes de three.js: X = x del mapa (este), Y = altura, Z = y del mapa (sur).
 import * as T from './three.js';
 import { bajar } from './bajar.js';
+import { Clima } from './clima.js';
+import { piezas, fusionar, cuerpoDeSombra, Sombras, subir } from './fusion.js';
 
 const V3 = T.Vector3, M4 = T.Matrix4, Q = T.Quaternion;
 const ARR = new T.Vector3(0, 1, 0);
 const esCel = matchMedia('(pointer:coarse)').matches;
 export const CALIDADES = {
-  baja:  { px: 1,    sombra: 1024, casc: 2, lejos: 110, msaa: 0, gtao: false, bloom: false, tex: 512,  ver: 380, espejo: 3 },
-  media: { px: 1.25, sombra: 2048, casc: 3, lejos: 190, msaa: 4, gtao: false, bloom: true,  tex: 1024, ver: 700, espejo: 2 },
-  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1 },
+  baja:  { px: 1,    sombra: 1024, casc: 2, lejos: 110, msaa: 0, gtao: false, bloom: false, tex: 512,  ver: 380, espejo: 3, reflejos: 0 },
+  media: { px: 1.25, sombra: 2048, casc: 3, lejos: 190, msaa: 4, gtao: false, bloom: true,  tex: 1024, ver: 700, espejo: 2, reflejos: 0 },
+  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1, reflejos: 2 },
+  ultra: { px: 2,    sombra: 4096, casc: 3, lejos: 320, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1600, espejo: 1, reflejos: 1.5 },
+};
+// Luz de cada hora: dirección del sol o la luna, color, cielo, niebla y revelado.
+const HORAS = {
+  dia:   { noche: 0,   dir: [-.56, .74, -.37], sol: [1, .90, .74],  fuerza: 5.1, amb: .86, niebla: [.60, .69, .80], nsol: [1, .86, .68],   lejos: 1050, cielo: 1.7, hz: .12, hzc: 0xc9d3dc, tarde: 0, exp: .92,  g: [1.055, 1, .925], s: .86, brillo: [.08, 1.8],  cartel: .08, gota: [.72, .76, .80] },
+  tarde: { noche: .45, dir: [-.90, .27, -.34], sol: [1, .58, .30],  fuerza: 4.6, amb: .58, niebla: [.52, .42, .36], nsol: [1.25, .66, .32], lejos: 820,  cielo: 1.5, hz: .0,  hzc: 0xc08060, tarde: 1, exp: 1.02, g: [1.07, .99, .93], s: .95, brillo: [.16, 1.4],  cartel: .45, gota: [.62, .55, .52] },
+  noche: { noche: 1,   dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .22, amb: .32, niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.35, g: [1, .98, 1.02],   s: .92, brillo: [.26, 1.15], cartel: .85, gota: [.34, .32, .33] },
+};
+// Qué le hace el clima a esa luz.
+const CLIMAS = {
+  despejado: { sol: 1,   amb: 1,   lejos: 1,   gris: 0,   moja: 0, lluvia: 0, cargado: 0 },
+  lluvia:    { sol: .14, amb: .74, lejos: .40, gris: .92, moja: 1, lluvia: 1, cargado: .55 },
+  niebla:    { sol: .26, amb: .86, lejos: .15, gris: .96, moja: .25, lluvia: 0, cargado: 1 },
 };
 
 const imagen = async (url) => createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -34,20 +49,23 @@ async function capas(urls, lado, srgb, avance, mascaras) {
 }
 
 const GLSL_LUZ = `
-uniform sampler2D uLuz; uniform vec4 uLuzR; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; varying vec3 vWP;
+uniform sampler2D uLuz; uniform vec4 uLuzR; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; uniform float uMojado,uLluvia; varying vec3 vWP;
 float cieloVisible(vec3 n){ vec4 L=texture2D(uLuz,(vWP.xz+n.xz*1.6-uLuzR.xy)/uLuzR.zw); return mix(L.r,1.,smoothstep(0.,max(L.g*96.,4.),vWP.y)); }
 float farol(vec3 n){ vec4 L=texture2D(uLuz,(vWP.xz+n.xz*1.2-uLuzR.xy)/uLuzR.zw); return L.b*exp(-max(vWP.y-5.,0.)*.42)*(.35+.65*clamp(n.y*.6+.55,0.,1.)); }
 vec2 hash2(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 `;
 
 export class Motor {
-  constructor(cv, calidad) {
-    this.cv = cv; this.nivel = calidad; this.q = CALIDADES[calidad]; this.reloj = 0; this.cuadros = 0;
+  constructor(cv, calidad, extra = {}) {
+    this.cv = cv; this.nivel = calidad; this.q = { ...CALIDADES[calidad], ...extra }; this.reloj = 0; this.cuadros = 0;
     const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', stencil: false });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false; r.outputColorSpace = T.SRGBColorSpace;
     this.esc = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, .08, 1600); this.camEsp = new T.PerspectiveCamera(30, 4.4, .1, 260);
-    this.mapa = new T.Group(); this.esc.add(this.mapa);
-    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() } };
+    this.mapa = new T.Group(); this.esc.add(this.mapa); this.sombras = new Sombras(r);
+    // Lo fijo se ubica una sola vez; lo que se mueve, una vez por cuadro aunque la escena se dibuje varias.
+    this.esc.matrixWorldAutoUpdate = false; this.mapa.updateMatrixWorld = () => { };
+    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
+    this.camR = new T.PerspectiveCamera(); this.pisos = []; this.final = { nitidez: .35, brillo: 1, grano: .5 };
     this.vestidos = []; this.rodales = []; this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
     this.rtEsp = new T.WebGLRenderTarget(1024, 232, { type: T.HalfFloatType, samples: 2 }); this.rtEsp.texture.wrapS = T.RepeatWrapping; this.rtEsp.texture.repeat.x = -1; this.rtEsp.texture.offset.x = 1;
   }
@@ -65,50 +83,69 @@ export class Motor {
           w_=instanceMatrix*w_;
         #endif
         vWP=(modelMatrix*w_).xyz; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_LUZ + 'uniform vec3 uSol,uNiebla,uNieblaSol; uniform float uT;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_LUZ + 'uniform vec3 uSol,uNiebla,uNieblaSol; uniform vec2 uNieblaD; uniform float uT;')
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         { vec3 nW=inverseTransformDirection(normal,viewMatrix); float cv=uDentro>.5?.80:cieloVisible(nW);
           reflectedLight.indirectDiffuse*=cv; reflectedLight.indirectSpecular*=mix(cv,1.,.25)*(uDentro>.5?.55:1.);
           if(uNoche>.0){ reflectedLight.indirectDiffuse+=diffuseColor.rgb*uFarol*farol(nW)*uNoche*(uDentro>.5?.12:1.);
             vec2 b=vWP.xz-uBus.xy; float fw=dot(b,uBus.zw), sd=abs(b.x*uBus.w-b.y*uBus.z);
             if(fw>5.7&&uDentro<.5) reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(3.4,3.1,2.6)*uNoche*smoothstep(.55,.04,sd/(fw-3.2))*exp(-(fw-6.)/20.)*smoothstep(3.5,.3,vWP.y)*(.3+.7*clamp(dot(nW,normalize(vec3(-uBus.z,.35,-uBus.w))),0.,1.)); } }`)
-        .replace('#include <fog_fragment>', `{ vec3 d_=vWP-cameraPosition; float l_=length(d_); float f_=1.-exp(-pow(l_/mix(1050.,620.,uNoche),1.45)); float s_=pow(max(dot(d_/l_,uSol),0.),5.);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uNiebla,uNieblaSol,s_*(1.-uNoche)),f_); }`);
+        .replace('#include <fog_fragment>', `{ vec3 d_=vWP-cameraPosition; float l_=length(d_); float f_=1.-exp(-pow(l_/uNieblaD.x,1.45)); float s_=pow(max(dot(d_/l_,uSol),0.),5.);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uNiebla,uNieblaSol,s_*uNieblaD.y),f_); }`);
       extra?.(s);
     };
     const c0 = m.customProgramCacheKey?.bind(m); m.customProgramCacheKey = () => (claves || (extra ? extra.toString().length + m.uuid : '')) + 'v' + dentro + this.q.casc; this.vestidos.push(m); return m;
   }
 
-  luces(noche) {
-    const C = this.cielos, d = noche ? C.noche : C.dia;
-    this.u.uNoche.value = noche ? 1 : 0;
-    const dir = new V3(...(noche ? d?.luna_direccion_three ?? [-.4, .8, -.45] : [-.56, .74, -.37])).normalize(); this.u.uSol.value.copy(dir);
-    this.u.uNiebla.value.set(...(noche ? [.030, .028, .042] : [.60, .69, .80])); this.u.uNieblaSol.value.set(1.0, .86, .68);
-    this.csm.lightDirection.copy(dir).negate();
-    this.csm.lights.forEach(l => { l.color.set(...(noche ? [.55, .66, 1] : [1, .90, .74])); l.intensity = noche ? .22 : 5.1; });
-    this.esc.environment = noche ? this.envN : this.envD; this.esc.environmentIntensity = noche ? .32 : .86;
-    const cv = noche ? this.cieloVisN : this.cieloVis;
-    if (cv) { if (!this.domo) { this.domo = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, fog: false, uniforms: { m: { value: null }, k: { value: 1 }, hz: { value: new T.Color() }, q: { value: 0 } }, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.); gl_Position=p.xyww; gl_Position.z*=.99999; }', fragmentShader: 'uniform sampler2D m; uniform float k,q; uniform vec3 hz; varying vec3 d; void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)/6.2831853+.5,max(asin(n.y)/1.5707963,.004)); vec3 c=textureGrad(m,u,vec2(.0005,0.),vec2(0.,.001)).rgb; gl_FragColor=vec4(mix(c*k,hz,q*smoothstep(.34,.0,n.y)),1.); }' })); this.domo.frustumCulled = false; this.domo.renderOrder = -1000; this.esc.add(this.domo); }
-      cv.mapping = T.UVMapping; cv.wrapS = T.RepeatWrapping; this.domo.material.uniforms.m.value = cv; this.domo.material.uniforms.k.value = noche ? .8 : 1.7; this.domo.material.uniforms.q.value = noche ? .85 : .12; this.domo.material.uniforms.hz.value.set(noche ? 0x2a2018 : 0xc9d3dc); }
-    this.esc.background = cv ? null : noche ? this.fonN : this.fonD; this.esc.backgroundIntensity = noche ? .28 : 1; this.esc.backgroundRotation.set(0, 0, 0);
-    this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = noche ? 1.35 : .92;
-    this.gHit?.traverse(o => { const m = o.isMesh && o.material; if (!m || /vidrio/.test(m.name)) return; if (!m.userData.ilum) { m.userData.ilum = 1; m.emissive.copy(m.color).multiply(new T.Color(1, .82, .58)); m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = noche ? .5 : 0; });
-    if (this.tono) { this.tono.uniforms.g.value.set(...(noche ? [1.0, .98, 1.02] : [1.055, 1.0, .925])); this.tono.uniforms.s.value = noche ? .92 : .86; }
-    if (this.matCartelL) this.matCartelL.emissiveIntensity = noche ? .85 : .08;
-    if (this.bloom) { this.bloom.strength = noche ? .26 : .08; this.bloom.threshold = noche ? 1.15 : 1.8; this.bloom.radius = .55; }
+  /** Pone la luz de una hora (dia, tarde o noche) y un clima (despejado, lluvia o niebla). */
+  luces(hora = 'dia', clima = 'despejado') {
+    const H = HORAS[hora] ?? HORAS.dia, K = CLIMAS[clima] ?? CLIMAS.despejado, u = this.u, noche = H.noche, g = K.gris;
+    const mez = (a, b, k) => a + (b - a) * k, claro = noche > .9 ? (clima === 'niebla' ? .075 : .022) : hora === 'tarde' ? .30 : .52;
+    const nube = [claro * (noche > .9 ? 1.25 : .97), claro, claro * (noche > .9 ? .95 : 1.06)];
+    u.uNoche.value = Math.max(noche, clima === 'despejado' ? 0 : hora === 'dia' ? .12 : 0); u.uMojado.value = K.moja; u.uLluvia.value = K.lluvia;
+    const dir = new V3(...H.dir).normalize(); u.uSol.value.copy(dir);
+    u.uNiebla.value.setRGB(...H.niebla.map((v, i) => mez(v, nube[i], g))); u.uNieblaSol.value.setRGB(...H.nsol); u.uNieblaD.value.set(H.lejos * K.lejos, noche > .9 ? 0 : 1 - g);
+    this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
+    this.esc.environment = noche > .9 ? this.envN : this.envD; this.esc.environmentIntensity = H.amb * K.amb;
+    const cv = noche > .9 ? this.cieloVisN : this.cieloVis;
+    if (cv) {
+      if (!this.domo) {
+        this.domo = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, fog: false,
+          uniforms: { m: { value: null }, k: { value: 1 }, hz: { value: new T.Color() }, q: { value: 0 }, tarde: { value: 0 }, gris: { value: 0 }, nube: { value: new T.Color() }, sol: u.uSol },
+          vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.); gl_Position=p.xyww; gl_Position.z*=.99999; }',
+          fragmentShader: `uniform sampler2D m; uniform float k,q,tarde,gris; uniform vec3 hz,nube,sol; varying vec3 d;
+          void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)/6.2831853+.5,max(asin(n.y)/1.5707963,.004)); vec3 c=textureGrad(m,u,vec2(.0005,0.),vec2(0.,.001)).rgb*k; float l=dot(c,vec3(.25,.6,.15))/k;
+            if(tarde>0.){ vec3 s=normalize(sol); float h=max(n.y,0.), cerca=max(dot(n,s),0.); float lado=.5+.5*dot(normalize(vec2(n.x,n.z)+1e-4),normalize(s.xz));
+              vec3 a=mix(mix(vec3(.70,.46,.34),vec3(1.55,.66,.20),lado*lado),vec3(.19,.29,.50),smoothstep(0.,.45,h)); a+=vec3(1.6,.75,.28)*pow(cerca,24.)+vec3(5.,3.2,1.6)*smoothstep(.9992,.9997,cerca);
+              c=mix(c,a*(.50+l*.95)+vec3(.60,.30,.12)*smoothstep(.35,.9,l)*(.3+.7*lado),tarde); }
+            c=mix(c,nube*(.72+.55*l)*(1.+.25*n.y),gris); gl_FragColor=vec4(mix(c,hz,q*smoothstep(.34,.0,n.y)),1.); }` }));
+        this.domo.frustumCulled = false; this.domo.renderOrder = -1000; this.esc.add(this.domo);
+      }
+      const d = this.domo.material.uniforms; cv.mapping = T.UVMapping; cv.wrapS = T.RepeatWrapping; d.m.value = cv; d.k.value = H.cielo; d.tarde.value = H.tarde; d.gris.value = g; d.nube.value.setRGB(...nube); d.q.value = mez(H.hz, 1, g * .9);
+      d.hz.value.set(H.hzc); if (g) d.hz.value.lerp(u.uNiebla.value, g);
+    }
+    this.esc.background = cv ? null : noche > .9 ? this.fonN : this.fonD; this.esc.backgroundIntensity = noche > .9 ? .28 : 1; this.esc.backgroundRotation.set(0, 0, 0);
+    this.r.toneMapping = T.ACESFilmicToneMapping; this.expo = H.exp; this.r.toneMappingExposure = H.exp * this.final.brillo;
+    for (const m of this.hitos ?? []) { if (/vidrio/.test(m.name)) continue; if (!m.userData.ilum) { m.userData.ilum = 1; m.emissive.copy(m.color).multiply(new T.Color(1, .82, .58)); m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = noche * noche * .5; }
+    if (this.tono) { this.tono.uniforms.g.value.set(...H.g.map(v => mez(v, 1, g * .7))); this.tono.uniforms.s.value = H.s * mez(1, .86, g); }
+    if (this.matCartelL) this.matCartelL.emissiveIntensity = H.cartel;
+    if (this.bloom) { this.bloom.strength = H.brillo[0] * (1 + K.cargado); this.bloom.threshold = H.brillo[1]; this.bloom.radius = .55; }
+    this.noche = noche; this.clima?.poner({ noche, lluvia: K.lluvia, cargado: K.cargado, gota: H.gota }, this.nivel === 'baja' ? .45 : 1); this.ajustarFinal();
   }
+  /** Brillo, nitidez y grano de la imagen final. */
+  ajustarFinal(f) { Object.assign(this.final, f); this.r.toneMappingExposure = (this.expo ?? 1) * this.final.brillo; if (this.tono) { const u = this.tono.uniforms; u.n.value = this.final.nitidez; u.gr.value = this.final.grano; u.px.value.set(1 / this.cv.width, 1 / this.cv.height); } }
 
   componer() {
-    const q = this.q, w = this.cv.width, h = this.cv.height; this.comp?.dispose?.();
+    this.ao = null; const q = this.q, w = this.cv.width, h = this.cv.height; this.comp?.dispose?.();
     const rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: q.msaa });
     const c = this.comp = new T.EffectComposer(this.r, rt); c.setPixelRatio(1); c.setSize(w, h); c.addPass(new T.RenderPass(this.esc, this.cam));
-    if (q.gtao) { const g = this.ao = new T.GTAOPass(this.esc, this.cam, w >> 1, h >> 1); g.output = T.GTAOPass.OUTPUT.Default; g.blendIntensity = .85; const ov = g._overrideVisibility; if (ov) g._overrideVisibility = () => { ov.call(g); for (const o of [this.flechas, this.domo]) if (o?.visible) { o.visible = false; g._visibilityCache.push(o); } }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
+    if (q.gtao) { const g = this.ao = new T.GTAOPass(this.esc, this.cam, w >> 1, h >> 1); g.output = T.GTAOPass.OUTPUT.Default; g.blendIntensity = .85; const ov = g._overrideVisibility; if (ov) g._overrideVisibility = () => { ov.call(g); for (const o of [this.flechas, this.domo, this.clima?.gotas, this.clima?.salpica, this.clima?.haz, this.clima?.halos, this.clima?.huellas]) if (o?.visible) { o.visible = false; g._visibilityCache.push(o); } }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
     this.bloom = null; if (q.bloom) { this.bloom = new T.UnrealBloomPass(new T.Vector2(w >> 1, h >> 1), .2, .5, 1); c.addPass(this.bloom); }
-    this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, s: { value: .9 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g; uniform float s; varying vec2 u; void main(){ vec3 c=max(texture2D(tDiffuse,u).rgb,0.); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c=c*mix(.90,1.06,smoothstep(.02,.5,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
+    this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, s: { value: .9 }, n: { value: 0 }, gr: { value: 0 }, px: { value: new T.Vector2(.001, .001) }, t: this.u.uT }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g; uniform float s,n,gr,t; uniform vec2 px; varying vec2 u; vec3 T(vec2 o){ return max(texture2D(tDiffuse,u+o*px).rgb,0.); } void main(){ vec3 c=T(vec2(0.)); if(n>0.){ vec3 a=T(vec2(0.,1.)),b=T(vec2(0.,-1.)),e=T(vec2(1.,0.)),f=T(vec2(-1.,0.)); vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*n*1.6,lo*.92,hi*1.08); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c=c*mix(.90,1.06,smoothstep(.02,.5,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; float gn=fract(sin(dot(floor(u/px),vec2(12.9898,78.233))+fract(t)*91.7)*43758.5453)-.5; c*=1.+gn*.045*gr; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
     c.addPass(new T.OutputPass()); if (!q.msaa) c.addPass(new T.SMAAPass(w, h));
   }
 
-  talle(w, h, px) { const d = Math.min(px ?? devicePixelRatio, this.q.px) * (this.escala ?? 1); this.cv.width = Math.max(2, w * d | 0); this.cv.height = Math.max(2, h * d | 0); this.r.setViewport(0, 0, this.cv.width, this.cv.height); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.comp?.setSize(this.cv.width, this.cv.height); this.csm?.updateFrustums(); }
+  talle(w, h, px) { const d = Math.min(px ?? devicePixelRatio, this.q.px) * (this.escala ?? 1); this.cv.width = Math.max(2, w * d | 0); this.cv.height = Math.max(2, h * d | 0); this.r.setViewport(0, 0, this.cv.width, this.cv.height); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.comp?.setSize(this.cv.width, this.cv.height); this.csm?.updateFrustums(); this.rtR?.setSize(Math.max(2, this.cv.width / (this.q.reflejos || 2) | 0), Math.max(2, this.cv.height / (this.q.reflejos || 2) | 0)); this.ajustarFinal(); }
 
   // ── Carga ──
   async cargar(avance) {
@@ -136,7 +173,8 @@ export class Motor {
     P.push(tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     P.push(tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     await Promise.all(P); pm.dispose();
-    this.materiales(); this.armarBus(); this.armarAutos(); this.armarGente(); this.armarChicos();
+    this.materiales(); this.armarBus(); this.armarAutos(); this.armarGente(); this.armarChicos(); this.clima = new Clima(this);
+    this.u.tReflejo.value = this.tR;
   }
 
   materiales() {
@@ -149,7 +187,9 @@ export class Motor {
       const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opc.mat });
       return this.vestir(m, { claves: 'suelo' + tipo, extra: s => {
         Object.assign(s.uniforms, comunes, { tK: { value: this.tK ?? this.tR } });
-        s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2D tK; vec3 nTS; float rug;
+        s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2D tK,tReflejo; uniform mat4 uMatR; uniform float uReflejo; vec3 nTS; float rug, charco;
+          // Ondas de las gotas en los charcos.
+          vec2 ondas(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(i==0?1.9:3.1)+float(i)*17.3, h=hash2(floor(q)), d=fract(q)-.5-(h-.5)*.5; float t=fract(uT*1.25+h.x+h.y), r=length(d), e=r-t*.45; s+=d/max(r,.001)*sin(e*46.)*exp(-abs(e)*20.)*(1.-t); } return s; }
           void main() {`).replace('#include <map_fragment>', `
           { vec2 p=vec2(vWP.x,-vWP.z); vec4 r1=texture2D(tR,p/37.), r2=texture2D(tR,p/7.3+.3), r3=texture2D(tR,p/143.); vec4 a,n; vec3 c;
           ${{
@@ -165,8 +205,13 @@ export class Motor {
             cordon: `float A=${idx('cordon_granito')}.; a=texture(tS,vec3(p/uMet[int(A)]+vWP.y,A)); n=vec4(.5,.5,.8,1.); c=a.rgb*(.75+.45*r2.r); rug=.85;`,
             pintura: `c=diffuseColor.rgb*(.8+.3*r2.r); float gast=smoothstep(.30,.52,r2.g*.55+r1.b*.25+texture2D(tR,p/1.9).r*.28); if(gast<.2) discard; n=vec4(.5,.5,.6,1.); rug=.62;`,
           }[tipo]}
-          ${tipo === 'pintura' ? '' : 'diffuseColor.rgb*=c;'} nTS=vec3((n.xy*2.-1.)*${opc.rel ?? '1.'},1.); }
+          charco=0.; if(uMojado>0.){ charco=smoothstep(.50,.63,r1.g*.62+r2.b*.38)*uMojado*${({ asfalto: '1.', empedrado: '.75', vereda: '.4', plazoleta: '.6', pintura: '.8' })[tipo] ?? '0.'}; c*=mix(1.,.60,uMojado); c*=mix(1.,.62,charco); rug=mix(rug,max(rug*.45,.20),uMojado); rug=mix(rug,.04,charco); n.xy=mix(n.xy,vec2(.5),max(charco*.97,uMojado*.45)); }
+          ${tipo === 'pintura' ? 'diffuseColor.rgb*=mix(1.,.8,uMojado);' : 'diffuseColor.rgb*=c;'} nTS=vec3((n.xy*2.-1.)*${opc.rel ?? '1.'},1.); if(uLluvia>0.&&charco>.05){ float l=length(vWP-cameraPosition); if(l<24.) nTS.xy+=ondas(p)*charco*uLluvia*.13*pow(1.-l/24.,1.5); } }
           ${tipo === 'pintura' ? '{vec2 p=vec2(vWP.x,-vWP.z); diffuseColor.rgb*=.85+.3*texture2D(tR,p/5.).r;}' : ''}`)
+          .replace('#include <opaque_fragment>', opc.canto || tipo === 'pasto' ? '#include <opaque_fragment>' : `
+          if(uReflejo>0.&&uMojado>.5){ vec4 pr=uMatR*vec4(vWP,1.); vec2 q=pr.xy/pr.w+nTS.xy*vec2(.035,.06); vec3 v_=normalize(cameraPosition-vWP); float ab=(1.-charco)*.030; vec3 rf=vec3(0.); for(int i=0;i<5;i++) rf+=min(texture2D(tReflejo,q+vec2((hash2(gl_FragCoord.xy+float(i)*7.).x-.5)*ab*.35,float(i-2)*ab)).rgb,vec3(7.)); rf*=.2;
+            float fr=.04+.96*pow(1.-max(v_.y,0.),4.); outgoingLight=mix(outgoingLight,rf,clamp(fr*mix(.42,1.25,charco)*(1.+.7*uNoche),0.,.88)*uReflejo); }
+          #include <opaque_fragment>`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.05,1.);')
           .replace('#include <normal_fragment_maps>', opc.canto ? '' : 'normal=normalize((viewMatrix*vec4(normalize(vec3(nTS.x,1.1,-nTS.y)),0.)).xyz);');
       } });
@@ -208,9 +253,16 @@ export class Motor {
         if (m.map) m.map.anisotropy = 4;
         if (m.transparent || m.alphaTest > 0 || m.alphaMode === 'MASK') { if (alfa || /hoja|leaf|copa|follaje/i.test(m.name) || m.alphaTest > 0) { m.alphaTest = .45; if (!m.userData.t) { m.userData.t = 1; m.color.multiply(new T.Color(.74, .70, .62)); } m.transparent = false; m.side = T.DoubleSide; m.alphaToCoverage = this.q.msaa > 0; } }
         if (/^vidrio/.test(m.name)) { m.transparent = true; m.opacity = Math.min(m.opacity, .32); m.roughness = .04; m.metalness = 0; m.depthWrite = false; o.castShadow = false; o.renderOrder = 5; }
-        this.vestir(m, { dentro, claves: 'gl' });
+        // Las hojas se mueven con el viento, más arriba que abajo.
+        const hoja = /_hojas$/.test(m.name); this.vestir(m, { dentro, claves: hoja ? 'hoja' : 'gl', extra: hoja ? s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT,uLluvia;').replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+          { float f=instanceMatrix[3].x*.7+instanceMatrix[3].z*.5, a=max(transformed.y-1.5,0.)*(.010+.012*uLluvia); transformed.x+=(sin(uT*1.1+f)+.5*sin(uT*2.9+f*1.7+transformed.y*.8))*a; transformed.z+=(cos(uT*.9+f)+.5*sin(uT*3.3+transformed.x*.9))*a*.8; }
+          #endif`); } : null });
       } }); return g;
   }
+
+  /** Ajusta los materiales con transparencia recortada, sin vestirlos todavía. */
+  sinVestir(g) { g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.alphaTest > 0 || m.transparent) { m.alphaTest = .45; m.transparent = false; m.side = T.DoubleSide; } }); return g; }
 
   // ── Colectivo ──
   armarBus() {
@@ -218,11 +270,28 @@ export class Motor {
     const interior = this.nb.interior; const dentro = new Set(); for (const k of ['interior', 'volante', 'aguja_velocidad', 'aguja_bronca', 'colgantes', 'flecos']) this.nb[k]?.traverse(o => dentro.add(o));
     this.mb = {}; g.traverse(o => { if (!o.isMesh) return; const ms = [].concat(o.material).map(m => { const d = dentro.has(o); const c = d && !/^(espejo|cartel|luz_|faro|tablero|pantalla)/.test(m.name) ? (m.userData.dent ??= m.clone()) : m; (this.mb[m.name] ??= new Set()).add(c); return c; }); o.material = Array.isArray(o.material) ? ms : ms[0]; });
     g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) { if (/^vidrio/.test(m.name)) { m.transparent = true; m.opacity = .13; m.roughness = .03; m.metalness = 0; m.depthWrite = false; m.side = T.DoubleSide; o.castShadow = false; o.renderOrder = 6; } if (m.map) m.map.anisotropy = 8;
-      if (m.name === 'espejo') { this.meshEsp = o; continue; } this.vestir(m, { dentro: dentro.has(o) ? 1 : 0, claves: 'bus' }); } });
+      if (m.name === 'espejo') { this.meshEsp = o; continue; }
+      const extra = /^librea_/.test(m.name) ? s => this.pintado(s) : /^vidrio/.test(m.name) ? s => this.parabrisas(s) : null;
+      this.vestir(m, { dentro: dentro.has(o) ? 1 : 0, claves: 'bus' + (extra ? m.name.slice(0, 6) : ''), extra }); } });
     if (this.meshEsp) this.meshEsp.material = new T.MeshBasicMaterial({ map: this.rtEsp.texture, toneMapped: true });
+    { const q = piezas(b), t = new Set(); this.nb.techo?.traverse(o => o.isMesh && t.add(o.geometry)); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); this.somBus = [q, q.filter(p => !t.has(p.g))].map(l => { const m = this.sombras.malla(cuerpoDeSombra(l)); b.add(m); return m; }); }
     this.techo = this.nb.techo; this.luzInt = [new T.PointLight(0xfff0d8, 0, 6, 1.6), new T.PointLight(0xfff0d8, 0, 6, 1.6)]; this.luzInt.forEach((l, i) => { l.position.set(i ? 1.2 : -3, 2.55, 0); b.add(l); });
     this.cartelTx = new T.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 1024, height: 192 })); this.cartelTx.colorSpace = T.SRGBColorSpace; this.cartelTx.flipY = false;
     for (const m of this.mb.cartel ?? []) { m.map = null; m.color.set(0); m.emissive.set(0xffffff); m.emissiveMap = this.cartelTx; m.emissiveIntensity = 1.3; m.needsUpdate = true; }
+  }
+  /** Cambia el azul y el rojo de la librea por otros dos colores; el oro, los blancos y los dibujos quedan. */
+  pintado(s) { s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uLib; uniform vec3 uLibA,uLibB;\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+    if(uLib>.5){ vec3 c=diffuseColor.rgb; float a=smoothstep(.02,.12,c.b-max(c.r,c.g)*1.15), b=smoothstep(.05,.28,c.r-max(c.g,c.b)*2.2); diffuseColor.rgb=mix(mix(c,uLibA*clamp(c.b/.27,.15,1.6),a),uLibB*clamp(c.r/.60,.15,1.5),b); }`); }
+  librea(l) { const u = this.u; u.uLib.value = l?.a == null ? 0 : 1; if (l?.a != null) { u.uLibA.value.set(l.a); u.uLibB.value.set(l.b); } for (const m of this.mb.pintura_crema ?? []) { m.userData.c0 ??= m.color.clone(); m.color.copy(m.userData.c0); if (l?.techo != null) m.color.multiply(new T.Color(l.techo)); } }
+  /** Gotas en el parabrisas y limpiaparabrisas. La posición local del vidrio sirve de coordenada. */
+  parabrisas(s) {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc=position;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vLoc;
+      float hace(vec2 p,float T_,out float hoja){ float r=length(p), a=atan(p.y,p.x); if(r>1.02||r<.16||a<.10||a>1.98) { hoja=0.; return 9.; } float u=(a-.10)/1.88, t1=acos(1.-2.*u)/6.2831853*T_, t=mod(uT,T_); float an=.10+.94*(1.-cos(t/T_*6.2831853)); hoja=smoothstep(.016,.008,abs(a-an)*r)*step(r,1.); return t>=T_-t1?t-(T_-t1):t>=t1?t-t1:t+t1; }
+      void main() {`).replace('#include <opaque_fragment>', `if(uLluvia>0.){ bool fr=vLoc.x>5.0; vec2 p=abs(vLoc.x)>5.0?vec2(vLoc.z,vLoc.y):vec2(vLoc.x,vLoc.y); float moja=1., hoja=0.; if(fr){ float h1,h2, a=hace(p-vec2(-.98,1.28),1.5,h1), b=hace(p-vec2(.06,1.28),1.5,h2); moja=clamp(min(a,b)*1.1,0.,1.); hoja=max(h1,h2); }
+        float al=0., br=0.; for(int i=0;i<2;i++){ float e=i==0?17.:34.; vec2 q=p*e; q.y+=i==0?uT*.18*hash2(vec2(floor(q.x),3.)).x:0.; vec2 c=floor(q), h=hash2(c+float(i)*31.); vec2 d=(fract(q)-.5-(h-.5)*.45)*vec2(1.,.82); float r=(.13+.24*h.y)*step(h.x,moja*.62*uLluvia), m=smoothstep(r,r*.72,length(d))*step(.001,r); al=max(al,m); br+=m*(.5+d.y*-2.6+d.x*.7); }
+        vec3 cl=uNiebla*1.1+uFarol*uNoche*.10; outgoingLight=mix(outgoingLight,cl*clamp(br,.12,1.7),al); diffuseColor.a=mix(diffuseColor.a,.55,al); if(hoja>0.){ outgoingLight=mix(outgoingLight,vec3(.01),hoja); diffuseColor.a=max(diffuseColor.a,hoja); } }
+      #include <opaque_fragment>`);
   }
   cartel(t) { const c = this.cartelTx.image, x = c.getContext('2d'); x.fillStyle = '#050506'; x.fillRect(0, 0, 1024, 192); x.fillStyle = '#ffae2b'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 150; do x.font = `800 ${s -= 4}px Archivo,sans-serif`; while (x.measureText(t).width > 980); x.fillText(t, 512, 102); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 1024; i += 8) x.fillRect(i, 0, 1.6, 192); for (let j = 0; j < 192; j += 8) x.fillRect(0, j, 1024, 1.6); x.globalCompositeOperation = 'source-over'; this.cartelTx.needsUpdate = true; }
 
@@ -230,13 +299,22 @@ export class Motor {
   armarAutos() {
     this.TIPOS = ['taxi', 'sedan', 'hatch', 'utilitario', 'suv', 'pickup', 'moto', 'colectivo_transito']; this.autos = [];
     const nod = {}; this.gAutos.updateMatrixWorld(true); this.gAutos.traverse(o => { nod[o.name] ??= o; });
-    for (const t of this.TIPOS) { const inst = []; for (const [suf, lod] of [['_cuerpo', 0], ['_ruedas', 0], ['_lod', 1]]) { const n = nod[t + suf]; if (!n) continue; const inv = new M4().copy((nod[t] ?? n).matrixWorld).invert();
-      n.traverse(o => { if (!o.isMesh) return; const mt = o.material.clone(); mt.name = o.material.name; if (/^vidrio/.test(mt.name)) { mt.roughness = .05; mt.metalness = .1; mt.color.set(0x0b0e11); mt.transparent = false; mt.opacity = 1; }
-        if (/^pintura/.test(mt.name)) { mt.roughness = .32; mt.metalness = .15; }
-        const luz = /^luz_freno/.test(mt.name) ? 1 : /^faro/.test(mt.name) ? 2 : 0; if (luz) { mt.emissive.set(luz === 1 ? 0xff1408 : 0xfff0d0); mt.emissiveIntensity = 1; }
-        const m = new T.InstancedMesh(o.geometry, mt, 96); m.castShadow = !lod; m.receiveShadow = true; m.frustumCulled = false; m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(96 * 3).fill(1), 3);
-        this.vestir(mt, { claves: 'auto' + luz, extra: luz ? s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor.rgb;'); } : null });
-        this.esc.add(m); inst.push({ m, lod, luz, pint: mt.name === 'pintura', local: inv.clone().multiply(o.matrixWorld), n: 0 }); }); } this.autos.push(inst); }
+    const kindAncho = t => t === 'colectivo_transito' ? 1.05 : t === 'moto' ? 0 : .72;
+    for (const t of this.TIPOS) {
+      const inst = [], base = (nod[t] ?? nod[t + '_cuerpo']).matrixWorld, de = (...s) => s.flatMap(x => nod[t + x] ? piezas(nod[t + x], base, x === '_ruedas' ? { rueda: true, ancho: kindAncho(t) } : null) : []), l0 = de('_cuerpo', '_ruedas'), l1 = de('_lod'); inst.hayL = l1.length > 0;
+      for (const [l, lod] of [[l0, 0], [l1, 1]]) {
+        if (!l.length) continue; const matriz = new T.InstancedBufferAttribute(new Float32Array(96 * 16), 16); matriz.setUsage(T.DynamicDrawUsage); const giro = new T.InstancedBufferAttribute(new Float32Array(96 * 2), 2); giro.setUsage(T.DynamicDrawUsage); const niv = { lod, matriz, giro, gira: false, n: 0, m: [] };
+        for (const p of fusionar(l, /^(pintura|vidrio|faro|luz_freno)/)) {
+          const mt = p.mt.clone(); mt.name = p.mt.name; if (/^vidrio/.test(mt.name)) { mt.roughness = .05; mt.metalness = .1; mt.color.set(0x0b0e11); mt.transparent = false; mt.opacity = 1; } if (/^pintura/.test(mt.name)) { mt.roughness = .32; mt.metalness = .15; }
+          const luz = /^luz_freno/.test(mt.name) ? 1 : /^faro/.test(mt.name) ? 2 : 0; if (luz) { mt.emissive.set(luz === 1 ? 0xff1408 : 0xfff0d0); mt.emissiveIntensity = 1; } const pint = mt.name === 'pintura';
+          const m = new T.InstancedMesh(p.g, mt, 1); m.instanceMatrix = matriz; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; if (luz || pint) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(96 * 3).fill(1), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); }
+          const gira = !!p.g.attributes.eje; if (gira) { p.g.setAttribute('giro', giro); niv.gira = true; }
+          this.vestir(mt, { claves: 'auto' + luz + (pint ? 'p' : '') + (gira ? 'r' : ''), extra: gira ? s => this.rodar(s) : luz ? s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor.rgb;'); } : null }); this.esc.add(m); niv.m.push({ m, luz, pint });
+        } inst.push(niv);
+      }
+      // La sombra usa el modelo sencillo, de cerca y de lejos.
+      const g = cuerpoDeSombra(l1.length ? l1 : l0), ms = new T.InstancedBufferAttribute(new Float32Array(96 * 16), 16); ms.setUsage(T.DynamicDrawUsage); if (g) { inst.sombra = this.sombras.muchas(g, ms, 96); inst.ms = ms; this.esc.add(inst.sombra); } this.autos.push(inst);
+    }
   }
 
   // ── Gente: animación guardada en texturas ──
@@ -248,12 +326,16 @@ export class Motor {
 
   /** Conjunto de objetos iguales repartidos por el mapa: solo dibuja los cercanos, con menos detalle a lo lejos. */
   rodal(niveles, radios, items, { sombra = true } = {}) {
-    const max = Math.min(items.length, 900), R = { items, radios, niv: niveles.map((n, k) => { const l = []; n.updateMatrixWorld(true); const inv = n.matrixWorld.clone().invert(); n.traverse(o => { if (!o.isMesh) return; const m = new T.InstancedMesh(o.geometry, o.material, max); m.castShadow = sombra && k < 2; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.local = inv.clone().multiply(o.matrixWorld); m.nombre = o.name + ' ' + o.material.name; m.max = max; this.mapa.add(m); l.push(m); }); return l; }), cerca: [] };
+    const max = Math.min(items.length, 900), R = { items, radios, cerca: [], niv: niveles.map((n, k) => {
+      const F = this.fundidos ??= new Map(); if (!F.has(n)) { const q = piezas(n), hojas = q.some(p => p.mt.alphaTest > 0); F.set(n, { hojas, l: fusionar(q, /^luz_(roja|amarilla|verde)$/), s: hojas ? null : cuerpoDeSombra(q) }); }
+      const f = F.get(n), matriz = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); matriz.setUsage(T.DynamicDrawUsage);
+      const l = f.l.map(p => { const m = new T.InstancedMesh(p.g, this.vestir(p.mt, { claves: 'gl' }), 1); m.instanceMatrix = matriz; m.castShadow = sombra && k < 2 && f.hojas; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.nombre = p.nombre; m.max = max; this.mapa.add(m); return m; });
+      if (sombra && f.s) { const s = this.sombras.muchas(f.s, matriz, max); this.mapa.add(s); l.sombra = s; } l.matriz = matriz; return l; }) };
     this.rodales.push(R); return R;
   }
-  repartir(R, px, pz) { const n = R.niv.map(() => 0); R.cerca.length = 0; const tmp = new M4();
-    for (let i = 0; i < R.items.length; i++) { const it = R.items[i], d = Math.hypot(it.x - px, it.z - pz); let k = 0; while (k < R.radios.length && d > R.radios[k]) k++; if (k >= R.niv.length) continue; const c = n[k]; if (!R.niv[k].length || c >= R.niv[k][0].max) continue; n[k]++; if (k === 0) R.cerca.push(i); for (const m of R.niv[k]) m.setMatrixAt(c, tmp.multiplyMatrices(it.m, m.local)); }
-    R.niv.forEach((l, k) => l.forEach(m => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; })); }
+  repartir(R, px, pz) { const n = R.niv.map(() => 0); R.cerca.length = 0;
+    for (let i = 0; i < R.items.length; i++) { const it = R.items[i], d = Math.hypot(it.x - px, it.z - pz); let k = 0; while (k < R.radios.length && d > R.radios[k]) k++; if (k >= R.niv.length) continue; const c = n[k]; if (!R.niv[k].length || c >= R.niv[k][0].max) continue; n[k]++; if (k === 0) R.cerca.push(i); it.m.toArray(R.niv[k].matriz.array, c * 16); }
+    R.niv.forEach((l, k) => { for (const m of l) { m.count = n[k]; m.visible = n[k] > 0; } if (l.sombra) l.sombra.count = n[k]; if (l.matriz) subir(l.matriz, n[k]); }); }
 
   armarChicos() {
     // Partículas, flechas del recorrido y marca de la parada.
@@ -270,20 +352,23 @@ export class Motor {
   // ── Mapa ──
   /** `d` es el JSON del mapa; `levantar(desde, hasta)` pide a Blood los vértices de un grupo de edificios. */
   ponerMapa(d, levantar) {
-    this.mapa.traverse(o => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); this.mapa.clear(); this.rodales = []; this.d = d;
-    const plano = (P, y, mat, cs = true) => { if (!P?.i?.length) return; const n = P.v.length / 2, p = new Float32Array(n * 3), nn = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = P.v[i * 2]; p[i * 3 + 1] = y; p[i * 3 + 2] = P.v[i * 2 + 1]; nn[i * 3 + 1] = 1; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setIndex(P.i.length && n > 65535 ? new T.Uint32BufferAttribute(P.i, 1) : new T.Uint16BufferAttribute(P.i, 1)); mat.side = T.DoubleSide; const m = new T.Mesh(g, mat); m.receiveShadow = true; this.mapa.add(m); return m; };
-    this.ms ??= { calzada: this.matSuelo('asfalto', { rel: '1.2' }), empedrado: this.matSuelo('empedrado', { rel: '1.5' }), vereda: this.matSuelo('vereda', { rel: '1.1' }), pasto: this.matSuelo('pasto'), plazoleta: this.matSuelo('plazoleta'), cordon: this.matSuelo('cordon', { canto: true, mat: { side: T.DoubleSide } }), blanca: this.matSuelo('pintura', { mat: { color: 0xe8e6df, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }), amarilla: this.matSuelo('pintura', { mat: { color: 0xe0a81e, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }) };
+    this.mapa.traverse(o => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); this.sombras.baja(this.mapa); this.mapa.clear(); this.parG = null; this.rodales = []; this.d = d;
+    const plano = (P, y, mat, cs = true) => { if (!P?.i?.length) return; const n = P.v.length / 2, p = new Float32Array(n * 3), nn = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = P.v[i * 2]; p[i * 3 + 1] = y; p[i * 3 + 2] = P.v[i * 2 + 1]; nn[i * 3 + 1] = 1; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setIndex(P.i.length && n > 65535 ? new T.Uint32BufferAttribute(P.i, 1) : new T.Uint16BufferAttribute(P.i, 1)); mat.side = T.DoubleSide; const m = new T.Mesh(g, mat); m.receiveShadow = true; this.mapa.add(m); this.pisos.push(m); return m; };
+    this.pisos = []; this.ms ??= { calzada: this.matSuelo('asfalto', { rel: '1.2' }), empedrado: this.matSuelo('empedrado', { rel: '1.5' }), vereda: this.matSuelo('vereda', { rel: '1.1' }), pasto: this.matSuelo('pasto'), plazoleta: this.matSuelo('plazoleta'), cordon: this.matSuelo('cordon', { canto: true, mat: { side: T.DoubleSide } }), blanca: this.matSuelo('pintura', { mat: { color: 0xe8e6df, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }), amarilla: this.matSuelo('pintura', { mat: { color: 0xe0a81e, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }) };
     const m = this.ms; plano(d.calzada, 0, m.calzada); plano(d.empedrado, .004, m.empedrado); plano(d.vereda, .14, m.vereda); plano(d.pasto, .15, m.pasto); plano(d.plazoleta, .145, m.plazoleta); plano(d.agua, -.9, this.matAgua);
     const [x0, y0, x1, y1] = d.meta.limites; plano({ v: [x0 - 900, y0 - 900, x1 + 900, y0 - 900, x1 + 900, y1 + 900, x0 - 900, y1 + 900], i: [0, 1, 2, 0, 2, 3] }, -.06, m.vereda);
     // Cordones: canto vertical y tapa de granito.
     { const p = [], n = []; for (const c of d.cordones) for (let i = 0; i + 3 < c.length; i += 2) { const ax = c[i], az = c[i + 1], bx = c[i + 2], bz = c[i + 3], l = Math.hypot(bx - ax, bz - az); if (l < .01) continue; const ox = (bz - az) / l, oz = -(bx - ax) / l, w = .17; const f = (a, b, c2, d2, nx, ny, nz) => { p.push(...a, ...b, ...c2, ...a, ...c2, ...d2); for (let k = 0; k < 6; k++) n.push(nx, ny, nz); };
         f([ax, -.02, az], [bx, -.02, bz], [bx, .15, bz], [ax, .15, az], -ox, 0, -oz); f([ax, .15, az], [bx, .15, bz], [bx + ox * w, .15, bz + oz * w], [ax + ox * w, .15, az + oz * w], 0, 1, 0); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const o = new T.Mesh(g, m.cordon); o.receiveShadow = true; this.mapa.add(o); }
-    for (const am of [0, 1]) { const p = [], n = []; for (const q of d.marcas) { if ((q.t === 1) !== !!am) continue; const v = q.p; for (const k of [0, 1, 2, 0, 2, 3]) { p.push(v[k * 2], .012, v[k * 2 + 1]); n.push(0, 1, 0); } } if (!p.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const mt = am ? m.amarilla : m.blanca; mt.side = T.DoubleSide; const o = new T.Mesh(g, mt); o.receiveShadow = true; this.mapa.add(o); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const o = new T.Mesh(g, m.cordon); o.receiveShadow = true; this.mapa.add(o); this.pisos.push(o); }
+    for (const am of [0, 1]) { const p = [], n = []; for (const q of d.marcas) { if ((q.t === 1) !== !!am) continue; const v = q.p; for (const k of [0, 1, 2, 0, 2, 3]) { p.push(v[k * 2], .012, v[k * 2 + 1]); n.push(0, 1, 0); } } if (!p.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const mt = am ? m.amarilla : m.blanca; mt.side = T.DoubleSide; const o = new T.Mesh(g, mt); o.receiveShadow = true; this.mapa.add(o); this.pisos.push(o); }
     // Edificios, por sector.
     this.sect = []; for (const s of d.sectores) { const v = levantar(s[0], s[1]); if (!v.n) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; o.cx = (s[2] + s[4]) / 2; o.cz = (s[3] + s[5]) / 2; this.mapa.add(o); this.sect.push(o); }
-    this.negocios(d); this.calcos(d); this.poblar(d);
+    this.negocios(d); this.calcos(d); this.poblar(d); this.fijar();
   }
+
+  /** Ubica lo que no se mueve. Hay que llamarla cada vez que se agrega algo al mapa. */
+  fijar() { T.Group.prototype.updateMatrixWorld.call(this.mapa, true); }
 
   /** Une cuadriláteros (4 puntos, uv, normal) en una sola malla. */
   laminas(l, mt, sombra) { if (!l.length) return; const n = l.length, p = new Float32Array(n * 12), u = new Float32Array(n * 8), nn = new Float32Array(n * 12), ix = new Uint32Array(n * 6);
@@ -314,18 +399,18 @@ export class Motor {
     const pone = (k, x, z, a, e = 1) => { const c = Math.cos(a), t = Math.sin(a), w = k.ancho_m / 2 * e, h = k.alto_m / 2 * e, y = .006, q = (u, v) => [x + c * u - t * v, y, z + t * u + c * v]; l.push({ p: [...q(-w, h), ...q(w, h), ...q(w, -h), ...q(-w, -h)], uv: k.uv, n: [0, 1, 0] }); };
     for (const e of d.ejes) { let u = 0, prox = 6 + az() * 8; for (let i = 0; i + 3 < e.p.length; i += 2) { const dx = e.p[i + 2] - e.p[i], dz = e.p[i + 3] - e.p[i + 1], L = Math.hypot(dx, dz); if (L < .01) continue; const a = Math.atan2(dz, dx); while (prox < u + L) { const t = (prox - u) / L, o = (az() - .5) * (e.w - 2.4), x = e.p[i] + dx * t - dz / L * o, z = e.p[i + 1] + dz * t + dx / L * o, r = az(); if (r < .3) pone(tapas[az() * tapas.length | 0], x, z, az() * 6.28); else { const k = resto[az() * resto.length | 0]; pone(k, x, z, a + (/parche|huella/.test(k.nombre) ? (az() - .5) * .08 : az() * 6.28), .8 + az() * .8); } prox += 3.5 + az() * 8; } u += L; } }
     this.matCalco ??= this.vestir(new T.MeshStandardMaterial({ map: this.tK, transparent: true, depthWrite: false, roughness: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -24, side: T.DoubleSide }), { claves: 'calco' });
-    this.laminas(l, this.matCalco, false);
+    const o = this.laminas(l, this.matCalco, false); if (o) this.pisos.push(o);
   }
 
   poblar(d) {
-    const nod = (g) => { const n = {}; g.traverse(o => { n[o.name] ??= o; }); return n; }; this.listos ??= (this.preparar(this.gArb, { alfa: true }), this.preparar(this.gMob), this.preparar(this.gHit), true); const A = nod(this.gArb), O = nod(this.gMob), Hh = nod(this.gHit);
+    const nod = (g) => { const n = {}; g.traverse(o => { n[o.name] ??= o; }); return n; }; this.listos ??= (this.preparar(this.gArb, { alfa: true }), this.preparar(this.gMob), this.sinVestir(this.gHit), true); this.hitos ??= []; const A = nod(this.gArb), O = nod(this.gMob), Hh = nod(this.gHit);
     const mat = (x, y, z, a, s = 1, sy = s) => new M4().compose(new V3(x, y, z), new Q().setFromAxisAngle(ARR, -a), new V3(s, sy, s));
     const az = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
     const esp = ['jacaranda', 'platano', 'tipa', 'palmera'], porE = [[], [], [], []]; for (let i = 0; i < d.arboles.length; i += 4) { const e = Math.min(3, d.arboles[i + 2] | 0), s = Math.max(.7, Math.min(1.25, d.arboles[i + 3] > 2.2 ? d.arboles[i + 3] / 9 : d.arboles[i + 3] || 1)) * (.9 + .2 * az(i, 1)); porE[e].push({ x: d.arboles[i], z: d.arboles[i + 1], m: mat(d.arboles[i], .1, d.arboles[i + 1], az(i, 2) * 6.28, s, s * (.92 + .16 * az(i, 3))) }); }
     porE.forEach((l, e) => { if (l.length && A[esp[e] + '_0']) this.rodal([0, 1, 2].map(k => A[`${esp[e]}_${k}`]).filter(Boolean), this.q.ver > 600 ? [38, 120, 520] : [22, 70, 300], l); });
     const suel = (nombre, l, r, o) => { if (O[nombre] && l.length) return this.rodal([O[nombre]], [r], l, o); };
     const fa = [[], []]; for (let i = 0; i < d.faroles.length; i += 4) fa[d.faroles[i + 3] === 2 ? 1 : 0].push({ x: d.faroles[i], z: d.faroles[i + 1], m: mat(d.faroles[i], .1, d.faroles[i + 1], d.faroles[i + 2]) });
-    suel('farol_avenida', fa[0], 330); suel('farol_clasico', fa[1], 260);
+    this.clima.faroles(d.faroles); suel('farol_avenida', fa[0], 330); suel('farol_clasico', fa[1], 260);
     this.semR = suel('semaforo', d.semaforos.map((s, i) => ({ i, x: s.x, z: s.y, m: mat(s.x, .1, s.y, s.ang) })), 260);
     this.semR?.niv[0].forEach(m => { const k = /luz_roja/.test(m.nombre) ? 0 : /luz_amarilla/.test(m.nombre) ? 1 : /luz_verde/.test(m.nombre) ? 2 : -1; m.luz = k; if (k >= 0) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.max * 3), 3); m.material = new T.MeshBasicMaterial({ toneMapped: true }); } });
     // Mobiliario repartido por la vereda siguiendo los cordones.
@@ -334,7 +419,7 @@ export class Motor {
     for (const k in extra) suel(k, extra[k], k === 'diarios' ? 240 : 130);
     // Paradas del recorrido y carteles con el nombre de las calles.
     this.parR = null; this.calles = d.carteles; if (O.cartel_calle) this.carteleria(O.cartel_calle, d.carteles, mat);
-    for (const h of d.hitos) { const n = Hh[h.modelo]; if (!n) continue; const g = new T.Group(); n.updateMatrixWorld(true); const c = n.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(c); g.position.set(h.x, .1, h.y); g.rotation.y = -h.ang; g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); this.mapa.add(g); }
+    for (const h of d.hitos) { const n = Hh[h.modelo]; if (!n) continue; const g = new T.Group(); const F = this.fundidos ??= new Map(); if (!F.has(n)) { const q = piezas(n); F.set(n, { l: fusionar(q).map(p => { this.hitos.push(p.mt); return p; }), s: cuerpoDeSombra(q.filter(p => !(p.mt.alphaTest > 0))) }); } const f = F.get(n); for (const p of f.l) { const o = new T.Mesh(p.g, this.vestir(p.mt, { claves: 'hito', extra: s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance*=vColor.rgb;\n#endif'); } })); o.castShadow = p.mt.alphaTest > 0; o.receiveShadow = true; g.add(o); } if (f.s) g.add(this.sombras.malla(f.s)); g.position.set(h.x, .1, h.y); g.rotation.y = -h.ang; this.mapa.add(g); }
   }
 
   carteleria(n, l, mat) {
@@ -348,45 +433,79 @@ export class Motor {
   }
 
   /** Refugios de las paradas del recorrido elegido. */
-  ponerRecorrido(r, noche) {
-    if (this.parG) this.mapa.remove(this.parG); this.parG = new T.Group(); this.mapa.add(this.parG); let O = null; this.gMob.traverse(o => { if (o.name === 'parada') O ??= o; }); this.noche = noche;
-    r.paradas.forEach((p, i) => { if (!O) return; const c = O.clone(true); const g = new T.Group(); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(c); const nx = -Math.sin(p.a), nz = Math.cos(p.a); g.position.set(p.x + nx * 1.7, .14, p.y + nz * 1.7); g.rotation.y = -(p.a - Math.PI / 2);
-      g.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (/cartel_parada/.test(o.material.name)) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#12386f'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#f7c21a'; x.fillRect(0, 206, 1024, 50); x.fillStyle = '#fff'; x.textAlign = 'center'; let s = 120; do x.font = `800 ${s -= 4}px Archivo,sans-serif`; while (x.measureText(p.n).width > 960); x.fillText(p.n, 512, 142); x.fillStyle = '#12386f'; x.font = '800 38px Archivo,sans-serif'; x.fillText('LÍNEA 1010', 512, 244); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.flipY = false; o.material = this.vestir(new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: noche ? .9 : .05, roughness: .4 }), { claves: 'parada' }); } }); this.parG.add(g); });
-    this.luces(noche); this.r.compileAsync?.(this.esc, this.cam);
+  ponerRecorrido(r, hora, clima) {
+    if (this.parG) { this.sombras.baja(this.parG); this.mapa.remove(this.parG); this.parG.traverse(o => { if (o.isMesh && !o.userData.cartel) o.geometry.dispose(); }); } this.parG = new T.Group(); this.mapa.add(this.parG); let O = null; this.gMob.traverse(o => { if (o.name === 'parada') O ??= o; }); const noche = HORAS[hora]?.noche ?? 0; this.clima.borrarHuellas();
+    const todas = []; r.paradas.forEach((p, i) => { if (!O) return; const c = O.clone(true); const g = new T.Group(); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); g.add(c); const nx = -Math.sin(p.a), nz = Math.cos(p.a); g.position.set(p.x + nx * 1.7, .14, p.y + nz * 1.7); g.rotation.y = -(p.a - Math.PI / 2);
+      g.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (/cartel_parada/.test(o.material.name)) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#12386f'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#f7c21a'; x.fillRect(0, 206, 1024, 50); x.fillStyle = '#fff'; x.textAlign = 'center'; let s = 120; do x.font = `800 ${s -= 4}px Archivo,sans-serif`; while (x.measureText(p.n).width > 960); x.fillText(p.n, 512, 142); x.fillStyle = '#12386f'; x.font = '800 38px Archivo,sans-serif'; x.fillText('LÍNEA 1010', 512, 244); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.flipY = false; o.material = this.vestir(new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .05 + noche * .85, roughness: .4 }), { claves: 'parada' }); o.material.userData.cartel = 1; } }); g.userData.p = 1; todas.push(g); });
+    // Todas las paradas en pocas mallas; los carteles quedan sueltos porque cada uno dice otra cosa.
+    const q = []; for (const g of todas) { const l = piezas(g, new M4()); q.push(...l.filter(p => !/cartel_parada/.test(p.nombre) && !p.mt.userData.cartel)); for (const p of l) if (p.mt.userData.cartel) { const o = new T.Mesh(p.g, p.mt); o.userData.cartel = 1; o.matrixAutoUpdate = false; o.matrix.copy(p.m); o.receiveShadow = true; this.parG.add(o); } }
+    if (q.length) { for (const p of fusionar(q)) { const o = new T.Mesh(p.g, this.vestir(p.mt, { claves: 'gl' })); o.receiveShadow = true; this.parG.add(o); } this.parG.add(this.sombras.malla(cuerpoDeSombra(q))); }
+    this.fijar(); this.luces(hora, clima);
   }
 
   // ── Cuadro ──
+  /** Dibuja la escena dada vuelta respecto del piso, para verla en el asfalto mojado. */
+  reflejar() {
+    const c = this.cam, R = this.camR, r = this.r, D = this.tmpD ??= new V3(), Pl = this.tmpP ??= new T.Plane(), N = this.tmpN ??= new V3(), cp = this.tmpC ??= new T.Vector4(), q = this.tmpQ ??= new T.Vector4();
+    this.rtR ??= new T.WebGLRenderTarget(Math.max(2, this.cv.width / this.q.reflejos | 0), Math.max(2, this.cv.height / this.q.reflejos | 0), { type: T.HalfFloatType });
+    c.getWorldDirection(D); R.position.set(c.position.x, -c.position.y, c.position.z); R.up.set(c.up.x, -c.up.y, c.up.z); R.lookAt(R.position.x + D.x, R.position.y - D.y, R.position.z + D.z); R.near = c.near; R.far = c.far; R.updateMatrixWorld(); R.projectionMatrix.copy(c.projectionMatrix);
+    this.u.uMatR.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(R.projectionMatrix).multiply(R.matrixWorldInverse);
+    // Corta todo lo que queda abajo del piso.
+    Pl.setFromNormalAndCoplanarPoint(N.set(0, 1, 0), this.tmpO ??= new V3(0, .02, 0)).applyMatrix4(R.matrixWorldInverse); cp.set(Pl.normal.x, Pl.normal.y, Pl.normal.z, Pl.constant); const p = R.projectionMatrix.elements;
+    q.set((Math.sign(cp.x) + p[8]) / p[0], (Math.sign(cp.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); cp.multiplyScalar(2 / cp.dot(q)); p[2] = cp.x; p[6] = cp.y; p[10] = cp.z + 1; p[14] = cp.w; R.projectionMatrixInverse.copy(R.projectionMatrix).invert();
+    const fuera = [...this.pisos, this.flechas, this.zona, this.pin, this.clima.gotas, this.clima.salpica, this.clima.huellas, this.clima.haz].filter(o => o?.visible); fuera.forEach(o => o.visible = false);
+    const au = r.shadowMap.autoUpdate, tm = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; r.setRenderTarget(this.rtR); r.clear(); r.render(this.esc, R); r.setRenderTarget(null); r.shadowMap.autoUpdate = au; r.toneMapping = tm; fuera.forEach(o => o.visible = true);
+    this.u.tReflejo.value = this.rtR.texture; this.u.uReflejo.value = 1;
+  }
+
   cuadro(e, vista, dt) {
-    const h = e.hud, r = this.r, noche = this.noche ? 1 : 0; this.reloj += dt; this.cuadros++; this.u.uT.value = this.reloj; r.info.reset();
-    const b = this.bus; b.position.set(h[31], h[35], h[32]); b.rotation.set(h[38], -h[34], h[36], 'YZX'); this.u.uBus.value.set(h[31], h[32], Math.cos(h[34]), Math.sin(h[34]));
+    const h = e.hud, r = this.r, noche = this.noche ?? 0; this.reloj += dt; this.cuadros++; this.u.uT.value = this.reloj; r.info.reset();
+    const b = this.bus; b.position.set(h[31], h[35], h[32]); b.rotation.set(h[38] + h[90] * .014, -h[34], h[36], 'YZX'); this.u.uBus.value.set(h[31], h[32], Math.cos(h[34]), Math.sin(h[34]));
     const N = this.nb, od = -h[92] / .5; for (const k of ['rueda_di', 'rueda_dd', 'rueda_ti', 'rueda_td']) if (N[k]) { N[k].rotation.order = 'YXZ'; N[k].rotation.z = od; if (k[7] === 'i' || k[7] === 'd') if (k.startsWith('rueda_d')) N[k].rotation.y = -h[37] * .5; }
     if (N.volante) { N.volante.userData.q0 ??= N.volante.quaternion.clone(); N.volante.quaternion.copy(N.volante.userData.q0).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), h[37] * 4.2)); }
     for (const [k, v] of [['aguja_velocidad', Math.min(Math.abs(h[5]) * 3.6 / 100, 1)], ['aguja_bronca', h[3] / 100]]) if (N[k]) { const n = N[k]; n.userData.q0 ??= n.quaternion.clone(); n.quaternion.copy(n.userData.q0).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), v * (this.barrido ?? 4.2))); }
-    const p = h[90]; for (const [k, s] of [['puerta_da', 1], ['puerta_db', -1], ['puerta_ta', 1], ['puerta_tb', -1]]) if (N[k]) { N[k].userData.y0 ??= N[k].rotation.y; N[k].rotation.y = N[k].userData.y0 + s * p * 1.42 * (this.signoPuerta ?? 1); }
-    if (N.colgantes) N.colgantes.rotation.x = h[91] * .5; if (N.flecos) N.flecos.rotation.x = h[91] * .12; if (this.techo) this.techo.visible = vista !== 2;
-    const emi = (n, c, v) => this.mb[n]?.forEach(m => { m.emissive.set(c); m.emissiveIntensity = v; }); emi('luz_freno', 0xff1206, h[94] ? 3.2 : noche * .7); emi('faro', 0xfff0d2, noche ? 4 : .15); emi('luz_interior', 0xfff2de, noche ? 1.6 : .05); emi('tablero_luces', 0xffa040, noche ? 1.4 : .4); emi('pantalla', 0x66ffa0, .8);
-    const gi = Math.floor(this.reloj * 2.6) % 2; emi('luz_giro_izq', 0xff8a10, h[37] < -.45 && gi ? 3 : 0); emi('luz_giro_der', 0xff8a10, (h[37] > .45 || h[33]) && gi ? 3 : 0); this.luzInt.forEach(l => l.intensity = noche ? 3.2 : 0);
+    const p = h[90] * h[90] * (3 - 2 * h[90]); for (const [k, s] of [['puerta_da', 1], ['puerta_db', -1], ['puerta_ta', 1], ['puerta_tb', -1]]) if (N[k]) { N[k].userData.y0 ??= N[k].rotation.y; N[k].rotation.y = N[k].userData.y0 + s * p * 1.42 * (this.signoPuerta ?? 1); }
+    if (N.colgantes) N.colgantes.rotation.x = h[91] * .5; if (N.flecos) N.flecos.rotation.x = h[91] * .12; if (this.techo) this.techo.visible = vista !== 2; this.somBus[0].userData.si = vista !== 2; this.somBus[1].userData.si = vista === 2;
+    const emi = (n, c, v) => this.mb[n]?.forEach(m => { m.emissive.set(c); m.emissiveIntensity = v; }); emi('luz_freno', 0xff1206, h[94] ? 3.2 : noche * .7); emi('faro', 0xfff0d2, noche > .1 || this.u.uMojado.value ? 1.5 + noche * 2.5 : .15); emi('luz_interior', 0xfff2de, Math.max(.05, noche * 1.6)); emi('tablero_luces', 0xffa040, noche > .3 ? 1.4 : .4); emi('pantalla', 0x66ffa0, .8);
+    const gi = Math.floor(this.reloj * 2.6) % 2; emi('luz_giro_izq', 0xff8a10, h[37] < -.45 && gi ? 3 : 0); emi('luz_giro_der', 0xff8a10, (h[37] > .45 || h[33]) && gi ? 3 : 0); this.luzInt.forEach(l => l.intensity = noche * 3.2);
     // Cámara.
     const cam = this.cam; cam.position.set(h[22], h[24], h[23]); cam.up.set(...(vista === 0 ? [h[28], h[30], h[29]] : [0, 1, 0])); cam.lookAt(h[22] + h[25], h[24] + h[27], h[23] + h[26]); cam.fov = e.fov; cam.near = vista === 0 ? .06 : .25; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    this.autosEn(e.cars, h, noche); this.gente.poner?.(e.inst, e.n, h); this.chicos(e, h);
+    this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.gente.poner?.(e.inst, e.n, h, dt); this.chicos(e, h);
     if (e.lamp && this.semR) { const R = this.semR, c = [new T.Color(6, .18, .1), new T.Color(5, 2.6, .15), new T.Color(.2, 5, 1.6)], of = new T.Color(.03, .03, .03); for (const m of R.niv[0]) { if (m.luz < 0) continue; for (let i = 0; i < R.cerca.length && i < m.max; i++) { const s = e.lamp[R.items[R.cerca[i]].i]; m.setColorAt(i, (m.luz === 0 ? s === 0 : m.luz === 1 ? s === 1 : s === 2) ? c[m.luz] : of); } m.instanceColor.needsUpdate = true; } }
-    if (this.cuadros % 12 === 1 || e.salto) for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z);
+    // Un grupo por cuadro: así el trabajo se reparte y no hay un tirón cada tanto.
+    if (e.salto || this.repartido !== this.rodales) { for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z); this.repartido = this.rodales; } else if (this.rodales.length) this.repartir(this.rodales[this.cuadros % this.rodales.length], cam.position.x, cam.position.z);
     for (const s of this.sect ?? []) s.visible = Math.hypot(s.cx - cam.position.x, s.cz - cam.position.z) < this.q.ver + 90;
-    if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; }
-    this.csm.update(); this.comp.render(dt); return cam;
+    if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); const chico = []; for (const R of this.rodales) for (const l of R.niv) if (l.sombra) for (const m of l) if (m.visible) { m.visible = false; chico.push(m); } const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; for (const m of chico) m.visible = true; }
+    this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
+    // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.
+    this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % 2 === 0; });
+    if (this.q.reflejos && this.u.uMojado.value > .5) { this.reflejar(); } else this.u.uReflejo.value = 0;
+    this.comp.render(dt); return cam;
   }
 
-  autosEn(c, h, noche) {
-    for (const t of this.autos) for (const k of t) k.n = 0; const m = new M4(), w = new M4(), q = new Q(), P = new V3(), U = new V3(1, 1, 1), col = new T.Color();
-    for (let i = 0; i < c.n; i++) { const o = i * c.w, st = c.u[o]; if (!st) continue; const kind = c.u[o + 1] % 8, x = c.f[o + 2], z = c.f[o + 3], a = c.f[o + 4]; const lej = Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > 75; m.compose(P.set(x, 0, z), q.setFromAxisAngle(ARR, -a), U); const tipo = this.autos[kind]; if (!tipo) continue; const hayL = tipo.some(k => k.lod);
-      const fr = c.f[o + 12] > .5, est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2;
-      for (const k of tipo) { if (hayL && k.lod !== (lej ? 1 : 0)) continue; k.m.setMatrixAt(k.n, w.multiplyMatrices(m, k.local)); if (k.luz === 1) col.setScalar(est ? .02 : fr || ch ? 3.2 : noche * .8 + .02); else if (k.luz === 2) col.setScalar(est ? .02 : noche ? 5 : .12); else if (k.pint) col.setHex(c.u[o + 11]); else col.setScalar(1); k.m.setColorAt(k.n, col); k.n++; } }
-    for (const t of this.autos) for (const k of t) { k.m.count = k.n; k.m.instanceMatrix.needsUpdate = true; k.m.instanceColor.needsUpdate = true; }
+  /** Hace girar y doblar las ruedas en la placa: `giro` trae el ángulo recorrido y el volante de cada auto. */
+  rodar(s) {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 eje; attribute vec2 giro;
+      vec3 ruedaN(vec3 n){ if(eje.w<.5) return n; float c=cos(giro.x/max(eje.y,.1)),s=-sin(giro.x/max(eje.y,.1)); n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y); if(eje.w>1.5){ float a=cos(giro.y),b=-sin(giro.y); n.xz=vec2(a*n.x+b*n.z,-b*n.x+a*n.z); } return n; }`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=ruedaN(objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(eje.w>.5) transformed=eje.xyz+ruedaN(transformed-eje.xyz);');
+  }
+  autosEn(c, h, noche, dt = 0) {
+    const X = this.tmpA ??= { m: new M4(), q: new Q(), p: new V3(), u: new V3(1, 1, 1) }, moja = this.u.uMojado.value, cx = this.cam.position.x, cz = this.cam.position.z, lejos = this.csm.maxFar + 30; for (const t of this.autos) { t.n = 0; for (const k of t) k.n = 0; }
+    for (let i = 0; i < c.n; i++) {
+      const o = i * c.w, st = c.u[o]; if (!st) continue; const t = this.autos[c.u[o + 1] % 8]; if (!t) continue; const x = c.f[o + 2], z = c.f[o + 3], d = Math.hypot(x - cx, z - cz), k = t.find(k => k.lod === (t.hayL && d > 60 ? 1 : 0)) ?? t[0]; 
+      // La carrocería cabecea al frenar y se recuesta al doblar; las motos se meten en la curva.
+      const Y = (this.cuerpo ??= Array.from({ length: 96 }, () => ({ v: 0, p: 0, r: 0 })))[i], v = c.f[o + 8], moto = c.u[o + 1] === 6, g = Math.min(1, dt * 7); if (dt > 0) { const ac = st === 1 ? Math.max(-9, Math.min(9, (v - Y.v) / dt)) : 0; Y.v = v; Y.p += (Math.max(-.030, Math.min(.018, ac * .0045)) - Y.p) * g * .6; Y.r += ((st === 1 ? c.f[o + 31] * Math.min(v, 9) * (moto ? .075 : -.0065) : 0) - Y.r) * g; }
+      X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (t.sombra && d < lejos) X.m.toArray(t.ms.array, t.n++ * 16);
+      const est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2, fr = c.f[o + 12] > .5, v1 = est ? .02 : fr || ch ? 3.2 : noche * .8 + .02, v2 = est ? .02 : noche > .1 || moja ? 2 + noche * 3 : .12, col = this.tmpK ??= new T.Color();
+      for (const q of k.m) { if (q.luz) q.m.instanceColor.array.fill(q.luz === 1 ? v1 : v2, k.n * 3, k.n * 3 + 3); else if (q.pint) col.setHex(c.u[o + 11]).toArray(q.m.instanceColor.array, k.n * 3); } k.n++;
+    }
+    for (const t of this.autos) { for (const k of t) { subir(k.matriz, k.n); if (k.gira) subir(k.giro, k.n); for (const q of k.m) { q.m.count = k.n; q.m.visible = k.n > 0; if (q.m.instanceColor) subir(q.m.instanceColor, k.n); } } if (t.sombra) { t.sombra.count = t.n; subir(t.ms, t.n); } }
   }
 
   chicos(e, h) {
     const m = new M4(), q = new Q(), P = new V3(), S = new V3(), c = new T.Color(); let n = 0; const p = e.parts; for (let i = 0; i < p.n; i++) { const o = i * p.w, t = p.f[o]; if (t <= 0) continue; const k = t / p.f[o + 1], r0 = p.f[o + 8], r = r0 < .2 ? r0 * k : r0 * (1.6 - k) * Math.min(k * 3, 1); P.set(p.f[o + 2], p.f[o + 4], p.f[o + 3]); if (P.distanceTo(this.cam.position) < r * 3 + 1.2) continue; m.compose(P, this.cam.quaternion, S.setScalar(r)); this.partG.setMatrixAt(n, m); c.setHex(p.u[o + 9]); if (r0 < .2) c.multiplyScalar(4); this.partG.setColorAt(n++, c); } this.partG.count = n; this.partG.instanceMatrix.needsUpdate = true; this.partG.instanceColor.needsUpdate = true;
     n = 0; for (let k = 0; k < 12; k++) { const o = 150 + k * 4; if (!h[o + 3]) continue; const s = 1 + .12 * Math.sin(this.reloj * 6 - k * .8); m.compose(P.set(h[o], .035, h[o + 1]), q.setFromAxisAngle(ARR, -h[o + 2]), S.set(s, 1, s)); this.flechas.setMatrixAt(n++, m); } this.flechas.count = n; this.flechas.instanceMatrix.needsUpdate = true;
-    const s = e.parada; this.zona.visible = this.pin.visible = !!s; if (s) { this.zona.position.set(s.x, .03, s.y); this.zona.rotation.y = -s.a; this.zona.material.color.set(h[33] ? 0x3fe07a : 0xffc41f); this.pin.position.set(s.x - Math.sin(s.a) * .6, 4.6 + Math.sin(this.reloj * 3) * .2, s.y + Math.cos(s.a) * .6); this.pin.rotation.y = this.reloj * 2; this.pin.material.color.copy(this.zona.material.color); }
+    const s = e.parada; this.zona.visible = this.pin.visible = !!s; if (s) { this.zona.position.set(s.x, .03, s.y); this.zona.rotation.y = -s.a; this.zona.material.color.set(h[33] ? this.guia?.listo ?? 0x3fe07a : 0xffc41f); this.pin.position.set(s.x - Math.sin(s.a) * .6, 4.6 + Math.sin(this.reloj * 3) * .2, s.y + Math.cos(s.a) * .6); this.pin.rotation.y = this.reloj * 2; this.pin.material.color.copy(this.zona.material.color); }
   }
 }

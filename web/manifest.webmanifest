@@ -1,0 +1,39 @@
+{
+ "id": "/",
+ "name": "Bondi",
+ "short_name": "Bondi",
+ "description": "Manejá un colectivo por calles reales de Buenos Aires.",
+ "lang": "es-AR",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#1d1726",
+ "theme_color": "#cf2233",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "icono-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icono.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}

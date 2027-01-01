@@ -6,6 +6,7 @@ fn jolt(mut g: G, much: f32) {
     g.hud[11] = much
     g.shake = max(g.shake, min(much * 0.07, 1.0))
     if g.mode == 1 { g.hud[4] += 1.0 }
+    slip(mut g)
     anger(mut g, 3.0 + much * 0.9)
     say(mut g, 0.0, 0.0, 0.0, 0, 1.0, false)
 }
@@ -87,6 +88,10 @@ fn hit_cars(mut g: G) {
                 let dy = g.by + g.sa * arm - py
                 let d = hypot(dx, dy)
                 let reach = BUSY + halfwide(c.kind)
+                // Le pasó rozando a alguien que venía en otro rumbo o quieto.
+                if d >= reach && d < reach + 0.5 && g.rest <= 0.0 && g.near <= 0.0 && hypot(g.vx - c.vx, g.vy - c.vy) > 6.5 && hypot(g.vx, g.vy) > 6.0 {
+                    g.near = 0.9
+                }
                 if d >= reach || d < 0.01 { continue }
                 let nx = dx / d
                 let ny = dy / d
@@ -174,6 +179,8 @@ fn pilot(mut g: G, v: f32) -> V3 {
 pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.clock += DT
     g.talk = max(g.talk - DT, 0.0)
+    // Cuando frena sola la ayuda o el piloto, el freno sostiene y no pone marcha atrás.
+    let auto = false
     let want = steer
     let push = gas
     let stop = brake
@@ -186,13 +193,31 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
         want = q.x
         push = q.y
         stop = q.z
+        auto = q.z > 0.0
     } else if g.mode >= 2 {
         push = 0.0
         stop = 1.0
     }
+    // Ayudas: 4 volante asistido, 8 acelerador automático, 16 freno asistido.
+    if g.mode == 1 && keys & 28 != 0 && keys & 2 == 0 {
+        let q = pilot(mut g, v)
+        if keys & 4 != 0 { want = clamp(steer + q.x * (1.0 - abs(steer)), -1.0, 1.0) }
+        if keys & 8 != 0 && stop <= 0.0 { push = max(push, q.y) }
+        if keys & 16 != 0 && gas < 0.5 {
+            auto = stop <= 0.0 && q.z > 0.0
+            stop = max(stop, q.z)
+            if q.z > 0.0 { push = 0.0 }
+        }
+    }
     g.wheel += clamp(want - g.wheel, -DT * 3.4, DT * 3.4)
+    // Con el piso mojado frena menos y las ruedas se traban antes.
+    let grip = 1.0 - g.wet * 0.30
+    let lock_up = stop > 0.82 - g.wet * 0.12 && v > 5.0 - g.wet * 1.5
+    g.hud[111] = if lock_up { 1.0 } else { 0.0 }
     if stop > 0.0 && v > 0.3 {
-        v -= min(stop * 7.4 * DT, v)
+        v -= min(stop * 7.4 * grip * DT, v)
+    } else if auto {
+        v *= 0.8
     } else if stop > 0.0 && g.mode == 1 {
         v = max(v - stop * 2.2 * DT, -3.5)
     }
@@ -202,8 +227,14 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     // Dirección: radio de giro de colectivo, más duro cuanto más rápido va.
     let lock = 0.66 / (1.0 + max(abs(v) - 5.0, 0.0) * 0.12)
     let rate = v * sin(g.wheel * lock) / cos(g.wheel * lock) / 5.2
+    // Agarre lateral: en seco casi no se nota; mojado, si doblás fuerte, el colectivo sigue de largo.
+    let most = (11.0 - g.wet * 4.6) / max(abs(v), 1.0)
+    if abs(rate) > most {
+        if g.wet > 0.3 && abs(v) > 6.0 { g.hud[111] = 1.0 }
+        rate = clamp(rate, -most, most)
+    }
     g.aw += (rate - g.aw) * 0.24
-    side *= 0.86
+    side *= 0.86 + g.wet * 0.085
     g.a = turn(g.a + g.aw * DT)
     g.ca = cos(g.a)
     g.sa = sin(g.a)
@@ -241,10 +272,25 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.swingv += (-jy * 0.9 - g.swing * 0.35 - g.swingv * 0.05)
     g.swing = clamp(g.swing + g.swingv * DT * 3.0, -1.0, 1.0)
     g.shake = max(g.shake - DT * 1.8, 0.0)
+    // Agua que levantan las ruedas de atrás.
+    if g.wet > 0.3 && v > 4.0 && rand(mut g) < 0.45 {
+        let w: f32 = if rand(mut g) < 0.5 { 1.05 } else { -1.05 }
+        let px = outx(g, -3.4, w)
+        let py = outy(g, -3.4, w)
+        let up = 0.8 + rand(mut g) * 0.9
+        puff(mut g, px, py, 0.25, g.vx * 0.35 - g.sa * w, g.vy * 0.35 + g.ca * w, up, 0.30, 0.7, 0x9aa3ab)
+    }
+    // Humo del escape al acelerar.
+    if push > 0.5 && v < 9.0 && rand(mut g) < 0.10 {
+        let px = outx(g, -5.7, -0.8)
+        let py = outy(g, -5.7, -0.8)
+        puff(mut g, px, py, 0.5, g.vx * 0.3 - g.ca * 0.6, g.vy * 0.3 - g.sa * 0.6, 0.5, 0.28, 1.1, 0x4a474d)
+    }
 
     if g.mode == 0 && g.next < g.count[N_HALTS] { service(mut g) }
     if g.mode == 1 {
         g.left -= DT
+        g.peak = max(g.peak - DT * 2.0, abs(jx) / DT)
         service(mut g)
         let off = track(mut g)
         g.hud[21] = off
@@ -252,17 +298,40 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
         let harsh = hypot(jx, jy) / DT
         let n = g.hud[2]
         if n > 0.0 && harsh > 5.6 { anger(mut g, (min(harsh, 16.0) - 5.6) * DT * 1.5) }
-        if g.left < 0.0 { anger(mut g, 0.8 * DT) }
+        if g.left < 0.0 && g.free == 0 { anger(mut g, 0.8 * DT) }
         if off > 26.0 {
             anger(mut g, 2.0 * DT)
             say(mut g, 0.0, 0.0, 0.0, 11, 1.0, false)
         }
         anger(mut g, -0.55 * DT)
         if g.rage >= 100.0 { g.mode = 3 }
+        // Pasada finita: cuenta si en el segundo siguiente no hubo choque.
+        g.rest = max(g.rest - DT, 0.0)
+        if g.near > 0.0 {
+            g.near -= DT
+            if g.near <= 0.0 {
+                g.rest = 4.0
+                g.hud[107] += 1.0
+                award(mut g, 4, 60.0)
+            }
+        }
+        // Cada 250 metros sin sacudir a nadie.
+        if harsh > 6.2 { g.soft = 0.0 }
+        g.soft += max(v, 0.0) * DT
+        if g.soft > 250.0 {
+            g.soft = 0.0
+            if n > 0.0 { award(mut g, 5, 80.0) }
+        }
         // Semáforo en rojo: multa al cruzar la línea.
         while g.passed < g.count[N_CROSS] && g.along + BUSX > g.crosses[g.passed].s + 1.6 {
             let c = g.crosses[g.passed]
-            if signal(g, c.node, c.grp) == 0 && v > 2.0 && off < 12.0 {
+            let lamp = signal(g, c.node, c.grp)
+            if lamp == 2 && off < 12.0 {
+                g.hud[108] += 1.0
+                award(mut g, 3, 50.0)
+            }
+            if lamp == 0 && v > 2.0 && off < 12.0 {
+                slip(mut g)
                 g.hud[7] += 1.0
                 g.hud[18] += 1.0
                 anger(mut g, 3.0)
@@ -283,6 +352,17 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
                 if c.st == DRIVING && hypot(c.x - g.bx, c.y - g.by) < 22.0 && c.sp < 13.0 { g.cars[q].sp += 0.05 }
             }
         }
+        // Semáforo que viene: 0 ninguno, 1 rojo, 2 amarillo, 3 verde.
+        g.hud[109] = 0.0
+        if g.passed < g.count[N_CROSS] {
+            let c = g.crosses[g.passed]
+            let gap = c.s - g.along - BUSX
+            if gap < 130.0 {
+                g.hud[109] = signal(g, c.node, c.grp).to_f32() + 1.0
+                g.hud[110] = max(gap, 0.0)
+            }
+        }
+        g.hud[100] = g.score
     } else {
         if g.mode != 0 { g.door += clamp((if g.mode == 2 { 1.0 } else { 0.0 }) - g.door, -DT * 2.2, DT * 2.2) }
     }
@@ -316,6 +396,18 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.hud[3] = g.rage
     g.hud[5] = v
     g.hud[20] = abs(side)
+}
+
+/// Opciones del viaje; se llama antes de `init`. `wet` 0 seco a 1 lluvia. `sens` multiplica la bronca y `hurry` el tiempo.
+/// `flow` es cuántos autos andan. `free` 1 es paseo: sin reloj y sin que te bajen. `calm` 1 no sacude la cámara.
+@export("options")
+pub fn options(mut g: G, wet: f32, sens: f32, hurry: f32, flow: u32, free: u32, calm: u32) {
+    g.wet = clamp(wet, 0.0, 1.0)
+    g.sens = sens
+    g.hurry = hurry
+    g.flow = flow
+    g.free = free
+    g.calm = calm
 }
 
 /// Empieza de nuevo. `mode` 0 maneja solo para el fondo del título; 1 se juega.
@@ -362,10 +454,21 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.rung = 0
     g.next = 0
     g.passed = 0
+    g.score = 0.0
+    g.run = 0
+    g.near = 0.0
+    g.rest = 0.0
+    g.peak = 0.0
+    g.soft = 0.0
+    g.hud[101] = 1.0
+    if g.sens <= 0.0 { g.sens = 1.0 }
+    if g.hurry <= 0.0 { g.hurry = 1.0 }
+    if g.flow == 0 { g.flow = 50 }
     let stops = g.count[N_HALTS]
     while g.next + 1 < stops && g.halts[g.next].s < from - 5.0 { g.next += 1 }
     while g.passed < g.count[N_CROSS] && g.crosses[g.passed].s < from { g.passed += 1 }
     g.left = (g.halts[stops - 1].s - from) / 5.4 + (stops - g.next).to_f32() * 14.0
+    g.left *= g.hurry
     let n: u32 = if mode == 0 { 22 } else { 7 }
     for i in 0..n {
         let d = std.num.min(g.next + 1 + pick(mut g, std.num.max(stops - g.next - 1, 1)), stops - 1)
@@ -383,7 +486,8 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     // Puebla la escena de entrada, sin esperar a que lleguen de lejos.
     g.clock = -1.0
     for i in 0..400u32 { stroller(mut g, 5.0) }
-    for i in 0..50u32 {
+    for i in 0..70u32 {
+        if i >= g.flow { break }
         for t in 0..8u32 {
             if g.cars[i].st == GONE { enter(mut g, i, 16.0) }
         }

@@ -240,6 +240,20 @@ pub struct G {
     ns: [u32; 400]
     used: [u8; 12000]
     people: [Person; 190]
+    // Opciones del viaje. Las pone `options` y `init` no las toca.
+    wet: f32
+    sens: f32
+    hurry: f32
+    flow: u32
+    free: u32
+    calm: u32
+    // Puntaje.
+    score: f32
+    run: u32
+    near: f32
+    rest: f32
+    peak: f32
+    soft: f32
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.

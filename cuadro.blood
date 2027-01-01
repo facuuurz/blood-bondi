@@ -68,7 +68,7 @@ pub fn draw(mut g: G, view: u32) -> u32 {
         g.inst[at + 3] = g.a
         g.inst[at + 4] = 2.0
         g.inst[at + 5] = g.clock
-        g.inst[at + 6] = 5.0
+        g.inst[at + 6] = 5.0 + 190.0 * 16.0
         g.inst[at + 7] = 1.0
         g.inst[at + 8] = 0.0
         g.inst[at + 9] = 0.0
@@ -113,7 +113,8 @@ pub fn draw(mut g: G, view: u32) -> u32 {
         g.inst[at + 3] = rot
         g.inst[at + 4] = clip
         g.inst[at + 5] = phase
-        g.inst[at + 6] = p.who.to_f32()
+        // Quién es y qué número de persona: con eso la página anima los cambios de pose.
+        g.inst[at + 6] = (p.who + i * 16).to_f32()
         g.inst[at + 7] = p.size
         g.inst[at + 8] = lx
         g.inst[at + 9] = ly
@@ -122,7 +123,7 @@ pub fn draw(mut g: G, view: u32) -> u32 {
     for i in 0..g.count[N_LIGHTS] { g.lamp[i] = signal(g, g.lights[i].node, g.lights[i].grp) }
 
     // Cámara.
-    let sh = g.shake * g.shake
+    let sh = if g.calm == 1 { 0.0 } else { g.shake * g.shake }
     let qx = sin(g.clock * 67.0) * sh * 0.1
     let qz = sin(g.clock * 81.0) * sh * 0.08
     if view == 0 {

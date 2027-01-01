@@ -1,4 +1,4 @@
 Package {
     name: "bondi"
-    ffi: .Some { value: Ffi { symbols: ["init", "step", "draw", "build", "size"] } }
+    ffi: .Some { value: Ffi { symbols: ["init", "options", "step", "draw", "build", "size"] } }
 }

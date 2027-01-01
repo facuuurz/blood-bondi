@@ -45,7 +45,35 @@ fn say(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool) {
 
 fn anger(mut g: G, much: f32) {
     if g.mode != 1 { return }
-    g.rage = clamp(g.rage + much, 0.0, 100.0)
+    let most: f32 = if g.free == 1 { 92.0 } else { 100.0 }
+    g.rage = clamp(g.rage + (if much > 0.0 { much * g.sens } else { much }), 0.0, most)
+}
+
+// ── Puntos ─────────────────────────────────────────────────────────────────────────────────────
+
+// Qué se festeja: 1 parada perfecta, 2 buena parada, 3 cruce en verde, 4 pasada finita, 5 tramo suave.
+
+/// Suma puntos y alarga la racha. Cada cuatro aciertos seguidos el multiplicador sube uno, hasta cinco.
+fn award(mut g: G, kind: u32, pts: f32) {
+    if g.mode != 1 { return }
+    g.run += 1
+    let mult = (1 + std.num.min(g.run / 4, 4)).to_f32()
+    g.score += pts * mult
+    g.hud[101] = mult
+    g.hud[102] = g.run.to_f32()
+    g.hud[103] += 1.0
+    g.hud[104] = kind.to_f32()
+    g.hud[105] = pts * mult
+    g.hud[112] = max(g.hud[112], g.hud[102])
+}
+
+/// Corta la racha.
+fn slip(mut g: G) {
+    g.run = 0
+    g.soft = 0.0
+    g.near = 0.0
+    g.hud[101] = 1.0
+    g.hud[102] = 0.0
 }
 
 fn puff(mut g: G, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, r: f32, life: f32, col: u32) {
@@ -233,6 +261,7 @@ fn riders(mut g: G, jx: f32, jy: f32) {
             p.vy = 0.0
             p.t = 0.0
             g.hud[8] += 1.0
+            g.score += 20.0
             anger(mut g, -2.5)
             if rand(mut g) < 0.4 { say(mut g, x, y, 2.3, 4, 0.0, false) }
         }
@@ -415,6 +444,16 @@ fn service(mut g: G) {
         g.served = 1
         g.dwell = 0.0
         g.hud[17] += 1.0
+        // Cuánto vale la frenada: bien arrimado al recuadro y sin sacudir al pasaje.
+        g.hud[113] = f
+        g.hud[114] = s
+        g.hud[115] = g.peak
+        if g.mode == 1 {
+            if abs(f) < 2.2 && s < 3.4 && g.peak < 5.4 {
+                g.hud[106] += 1.0
+                award(mut g, 1, 300.0)
+            } else if abs(f) < 5.0 && s < 4.4 && g.peak < 7.0 { award(mut g, 2, 120.0) }
+        }
         for i in 0..PEOPLE {
             let q = g.people[i]
             if q.st == SEATED && q.dest <= k {
@@ -460,6 +499,7 @@ fn service(mut g: G) {
         anger(mut g, 16.0)
         g.hud[13] = max(g.hud[13], 0.0)
         g.hud[19] += 1.0
+        slip(mut g)
         say(mut g, 0.0, 0.0, 0.0, 6, 1.0, true)
         advance(mut g)
     }
@@ -470,6 +510,9 @@ fn advance(mut g: G) {
     g.next += 1
     g.rung = 0
     if g.next >= g.count[N_HALTS] {
+        // Premio por llegar en hora.
+        if g.mode == 1 && g.free == 0 { g.score += clamp(g.left, 0.0, 240.0) * 4.0 }
+        g.hud[100] = g.score
         g.mode = if g.mode == 0 { 4 } else { 2 }
         return
     }

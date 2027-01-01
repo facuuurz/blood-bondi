@@ -11,23 +11,49 @@ Manejás un colectivo por calles reales de Buenos Aires. La lógica está hecha 
     cd web
     python3 -m http.server 8000
 
-Abrí http://localhost:8000. Ya viene compilado. Se puede elegir la calidad en el menú o con `?calidad=baja`, `media` o `alta`.
+Abrí http://localhost:8000. Ya viene compilado. Se puede elegir la calidad en Ajustes o con `?calidad=baja`, `media`, `alta` o `ultra`.
+
+## Qué trae la versión 2.0
+
+- **Clima y hora**: despejado, lluvia o niebla, de día, al atardecer o de noche, en los cuatro ramales. Con lluvia el colectivo frena menos y patina.
+- **Rendimiento**: menos de la mitad de las órdenes de dibujo por cuadro, movimiento parejo en monitores de 120 y 144 Hz y resolución que se ajusta sola. En Ajustes, Gráficos, se puede mostrar un medidor.
+- **Animaciones**: la gente pasa de una pose a otra sin saltos y camina hasta el asiento, los autos giran las ruedas y cabecean al frenar, y la cámara viaja entre vistas.
+- **Modos**: Recorrido, Hora pico y Paseo, más un desafío del día igual para todos.
+- **Puntos**: paradas perfectas, cruces en verde, pasadas finitas y manejo suave alargan la racha. Hay objetivos, estrellas, logros y libreas.
+- **Controles**: teclado reasignable, joystick, volante táctil, botones o inclinación. También modo foto y cuatro cámaras.
+- **Accesibilidad**: lenguaje familiar sin malas palabras, ayudas de manejo, texto grande, alto contraste, colores de guía y velocidad reducida. La interfaz está en castellano y en inglés.
+- **Sin conexión**: se instala como aplicación y, después de la primera carga, anda sin internet.
+
+Los récords y los ajustes quedan en el navegador. El juego no manda datos a ningún lado. El encargo completo de esta versión está en `docs/PROMPT-V2.md`.
 
 ## Qué hace cada archivo
 
 - `base.blood` y `mundo.blood`: el mapa, las cuentas, los semáforos y los carriles.
 - `edificios.blood`: levanta fachadas, cornisas, balcones y terrazas a partir de las huellas de los edificios.
 - `transito.blood`: autos, taxis, motos y colectivos que siguen las manos reales, doblan y paran en los semáforos.
-- `juego.blood`: paradas, pasajeros, peatones y bronca.
-- `colectivo.blood`: manejo, choques y piloto automático.
+- `juego.blood`: paradas, pasajeros, peatones, bronca y puntos.
+- `colectivo.blood`: manejo, agarre, choques, ayudas y piloto automático.
 - `cuadro.blood`: lo que se dibuja en cada cuadro y las cámaras.
 - `web/motor.js`: luz, sombras, materiales y modelos. `web/gente.js`: la gente animada.
-- `web/juego.js`: controles, sonido, puteadas y boleto final. Las frases están en `FRASES`.
+- `web/clima.js`: lluvia, halos, haz de los faros, marcas de frenada y palomas.
+- `web/fusion.js`: une piezas para mandar menos órdenes de dibujo.
+- `web/juego.js`: carga, menús, tablero, cámaras y ritmo del juego.
+- `web/memoria.js`: cómo está armada la memoria que comparten la página y Blood, y los modos de juego.
+- `web/controles.js`, `web/sonido.js`, `web/ajustes.js`, `web/progreso.js`: lo que dice cada nombre.
+- `web/textos.js`: la interfaz en los dos idiomas y las frases, en `PORTENO` y `FAMILIAR`.
+- `web/sw.js`: guarda el juego para usarlo sin conexión. Si cambiás algo en `web/datos`, cambiá también `VERSION`.
 - `empaquetar.py`: pasa el mapa en JSON al formato que lee Blood. Los JSON de origen no están en el repo; los datos ya empaquetados, sí.
 
 ## Compilar
 
 Necesitás Linux o WSL2 con Blood 0.0.25, Clang 19, wasm-ld 19 y binaryen. Después corré `./compilar.sh`.
+
+## Pruebas
+
+    node pruebas/logica.mjs   # los cuatro ramales, en cada modo, en seco y con lluvia
+    node pruebas/textos.mjs   # idiomas completos y lenguaje familiar limpio
+
+No hace falta instalar nada: usan solo Node 22 o más nuevo.
 
 ## Publicación
 

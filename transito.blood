@@ -92,7 +92,7 @@ fn park(mut g: G) {
     for i in 0..CARS {
         if g.cars[i].st == PARKED { busy += 1 }
     }
-    if busy >= 44 { return }
+    if busy >= std.num.min(44, CARS - std.num.min(g.flow, 90)) { return }
     for tries in 0..6u32 {
         if g.nears == 0 { return }
         let id = g.ns[pick(mut g, g.nears)]
@@ -188,7 +188,7 @@ fn choose_way(mut g: G, i: u32) -> bool {
 fn drive(mut g: G, i: u32, speed: f32) {
     let c = g.cars[i]
     let e = g.edges[c.e]
-    let want = c.sp
+    let want = c.sp * (1.0 - g.wet * 0.14)
     let nose = halflen(c.kind)
     let ux = cos(c.a)
     let uy = sin(c.a)
@@ -331,7 +331,7 @@ fn traffic(mut g: G) {
             g.cars[i].st = GONE
         }
     }
-    if moving < 50 {
+    if moving < g.flow {
         for i in 0..CARS {
             if g.cars[i].st == GONE {
                 enter(mut g, i, 105.0)

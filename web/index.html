@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Bondi</title>
-<meta name="claude:search" content="Juego 3D realista de manejar un colectivo fileteado por calles reales de Buenos Aires: Congreso, Obelisco, Retiro, La Boca, Corrientes de noche, Abasto y Almagro. Llevás pasajeros de parada en parada y esquivás el tránsito, desde la cabina o en tercera persona. Si chocás o frenás mal, te putean. Simulador de colectivo, bus driving game, hecho en el lenguaje Blood.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="claude:search" content="Juego 3D realista de manejar un colectivo fileteado por calles reales de Buenos Aires: Congreso, Obelisco, Retiro, La Boca, Corrientes de noche, Abasto y Almagro. Llevás pasajeros de parada en parada y esquivás el tránsito, desde la cabina o en tercera persona, de día, de noche, con lluvia o con niebla. Si chocás o frenás mal, te putean. Simulador de colectivo, bus driving game, hecho en el lenguaje Blood.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Manejá un bondi por Buenos Aires. ¿Cuántas puteadas te comés?">
+<meta name="theme-color" content="#cf2233">
 <!-- Tarjeta de X: si X lo permite, el juego se abre adentro del post. -->
 <meta name="twitter:card" content="player">
 <meta name="twitter:title" content="Bondi">
@@ -15,131 +16,93 @@
 <meta name="twitter:player:width" content="1280">
 <meta name="twitter:player:height" content="720">
 <meta property="og:title" content="Bondi">
+<meta property="og:description" content="Manejá un bondi por Buenos Aires. ¿Cuántas puteadas te comés?">
 <meta property="og:image" content="https://blood-bondi.vercel.app/tarjeta.jpg">
-<style>
-@font-face{font-family:Chango;src:url(fuentes/chango.woff2) format('woff2')}
-@font-face{font-family:Archivo;font-weight:100 900;src:url(fuentes/archivo.woff2) format('woff2')}
-:root{--rojo:#cf2233;--crema:#fff0d2;--azul:#1b3f93;--oro:#f4c431;--tinta:#1d1726}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#7fa9c9;color:var(--tinta);font:500 16px/1.4 Archivo,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-button{font:inherit;color:inherit;border:0;cursor:pointer}
-button:focus-visible,a:focus-visible{outline:3px solid var(--oro);outline-offset:3px}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="preload" href="fuentes/chango.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="three.js">
+<link rel="modulepreload" href="motor.js">
+<link rel="modulepreload" href="fusion.js">
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<canvas id="c" aria-label="Juego: manejás un colectivo por Buenos Aires"></canvas>
+<canvas id="c" role="img" aria-label="Juego: manejás un colectivo por Buenos Aires"></canvas>
 
-<style>
-#hud{position:fixed;inset:0;pointer-events:none}
-.izq{position:absolute;top:12px;left:12px;display:grid;gap:8px;justify-items:start}
-.cartel{background:var(--azul);color:#fff;border-radius:10px;border:3px solid #fff;padding:8px 14px 9px;max-width:min(330px,56vw);box-shadow:0 3px 0 #0005}
-.cartel small{display:block;font-size:13px;opacity:.85}
-.cartel b{display:block;font:400 22px/1.1 Chango,sans-serif}
-.cartel span{font-weight:700;font-size:15px}
-#map{position:absolute;top:12px;right:12px;width:112px;height:150px;border-radius:10px;border:3px solid #fff;background:#e9e2d3;box-shadow:0 3px 0 #0005}
-#datos{display:flex;gap:6px;flex-wrap:wrap;max-width:60vw}
-#datos div{background:#fffdf6;border-radius:8px;padding:3px 10px;font-weight:800;font-size:15px;box-shadow:0 2px 0 #0004}
-#datos i{font-style:normal;font-weight:500;font-size:13px}
-#bronca{width:190px}
-#bronca p{font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 3px #000}
-#bronca div{height:13px;border-radius:7px;background:#0007;border:2px solid #fff;overflow:hidden}
-#bronca div i{display:block;height:100%;width:0;background:var(--rojo)}
-#botones{position:absolute;top:170px;right:12px;display:grid;gap:8px;pointer-events:auto}
-#botones button{width:48px;height:48px;border-radius:12px;background:#fffdf6;box-shadow:0 3px 0 #0005;display:grid;place-items:center}
-#botones button:active{transform:translateY(2px)}
-#botones svg{width:26px;height:26px;fill:none;stroke:var(--tinta);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#aviso{position:absolute;left:50%;top:31%;transform:translateX(-50%);font:400 clamp(20px,4.4vw,34px)/1.1 Chango,sans-serif;color:var(--oro);text-align:center;width:92vw;text-shadow:0 2px 0 #5c1019,0 0 14px #000a;opacity:0;transition:opacity .25s}
-#globos div{position:absolute;left:0;top:0;max-width:240px;background:#fffdf6;border-radius:14px;padding:7px 12px;font-weight:800;font-size:16px;line-height:1.15;box-shadow:0 3px 0 #0005;will-change:transform}
-#globos div::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-9px;border:8px solid transparent;border-bottom:0;border-top-color:#fffdf6}
-#globos .calle{background:var(--rojo);color:#fff}
-#globos .calle::after{border-top-color:var(--rojo)}
-#globos .adentro::after{top:-9px;bottom:auto;border:8px solid transparent;border-top:0;border-bottom-color:#fffdf6}
-#tactil{position:absolute;inset:auto 0 0 0;height:180px;display:none;pointer-events:none}
-.touch #tactil{display:block}
-#volante{position:absolute;left:14px;bottom:18px;width:150px;height:150px;pointer-events:auto;touch-action:none}
-#volante svg{width:100%;height:100%;opacity:.88}
-.pedal{position:absolute;bottom:18px;width:78px;pointer-events:auto;touch-action:none;border-radius:14px;color:#fff;font-weight:800;font-size:15px;box-shadow:0 4px 0 #0006}
-.pedal.on{transform:translateY(4px);box-shadow:none}
-#gas{right:14px;height:128px;background:#2b9a55}
-#freno{right:102px;height:96px;background:var(--rojo)}
-@media (max-width:560px){.cartel b{font-size:18px}#map{width:88px;height:118px}#botones{top:140px}#bronca{width:140px}}
-@media (max-height:480px){#map{height:104px;width:78px}#botones{top:124px;grid-template-columns:1fr 1fr}#botones button{width:44px;height:44px}}
-</style>
 <div id="hud" hidden>
-  <div class="izq"><div class="cartel"><small id="prox0">Próxima parada</small><b id="prox"></b><span id="dist"></span></div>
-  <div id="datos"><div><span id="nPas">0</span> <i>a bordo</i></div><div><span id="nPut">0</span> <i id="iPut">puteadas</i></div><div id="cReloj"><span id="reloj"></span></div><div><span id="vel">0</span> <i>km/h</i></div></div>
-  <div id="bronca"><p>Bronca del pasaje</p><div><i></i></div></div></div>
-  <canvas id="map" width="224" height="300" aria-hidden="true"></canvas>
-  <div id="botones">
-    <button id="bCam" aria-label="Cambiar de cámara"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
-    <button id="bBoc" aria-label="Bocina"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l8 5V5L7 10zM18.5 9a4 4 0 0 1 0 6"/></svg></button>
-    <button id="bSon" aria-label="Sonido"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path id="tacha" d="M3 3l18 18" stroke="#cf2233" visibility="hidden"/></svg></button>
+  <div class="izq">
+    <div class="cartel"><small id="prox0"></small><b id="prox"></b><span id="dist"></span></div>
+    <div class="chips">
+      <div><span id="nPas">0</span> <i data-t="aBordo"></i></div><div><span id="nPut">0</span> <i id="iPut"></i></div><div id="cReloj"><span id="reloj"></span></div>
+      <div id="semaforo" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path id="sForma"/></svg><span id="sTexto"></span></div>
+    </div>
+    <div id="bronca"><p data-t="bronca"></p><div><i></i></div></div>
   </div>
-  <div id="aviso" role="status"></div>
-  <div id="globos"></div>
+  <div id="derecha">
+    <canvas id="map" width="224" height="300" role="img" data-ta="mapa"></canvas>
+    <div id="botones">
+      <button id="bPau" data-ta="bPausa"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <button id="bCam" data-ta="bCam"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+      <button id="bBoc" data-ta="bBoc"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10v4h4l8 5V5L7 10zM18.5 9a4 4 0 0 1 0 6"/></svg></button>
+      <button id="bRad" data-ta="bRad"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+    </div>
+  </div>
+  <div id="velo"><div><b id="vel">0</b><i>km/h</i></div><div><b id="pts">0</b><i data-t="puntos"></i></div><div id="cRacha"><b id="mult">×1</b><i><span data-t="racha"></span> <span id="nRacha">0</span></i></div></div>
+  <div id="globos" aria-hidden="true"></div>
+  <div id="centro"><div id="aviso"></div><div id="evento" aria-hidden="true"></div></div>
   <div id="tactil">
-    <div id="volante"><svg viewBox="0 0 100 100"><g id="aro"><circle cx="50" cy="50" r="41" fill="none" stroke="#17141c" stroke-width="13"/><circle cx="50" cy="50" r="41" fill="none" stroke="#fff6" stroke-width="2"/><path d="M50 50V88M50 50L17 31M50 50L83 31" stroke="#c9ced6" stroke-width="7"/><circle cx="50" cy="50" r="12" fill="#cf2233" stroke="#f4c431" stroke-width="3"/></g></svg></div>
-    <button class="pedal" id="freno">Freno</button><button class="pedal" id="gas">Gas</button>
+    <div id="volante"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="aro"><circle cx="50" cy="50" r="41" fill="none" stroke="#17141c" stroke-width="13"/><circle cx="50" cy="50" r="41" fill="none" stroke="#fff6" stroke-width="2"/><path d="M50 50V88M50 50L17 31M50 50L83 31" stroke="#c9ced6" stroke-width="7"/><circle cx="50" cy="50" r="12" fill="#cf2233" stroke="#f4c431" stroke-width="3"/></g></svg></div>
+    <div id="flechasT"><button class="pedal" id="izq" data-ta="izquierda"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="pedal" id="der" data-ta="derecha"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <button class="pedal" id="freno" data-t="freno"></button><button class="pedal" id="gas" data-t="gas"></button>
   </div>
 </div>
+<div id="lector" class="sr" role="status" aria-live="polite"></div>
 
-<style>
-.pantalla{position:fixed;inset:0;display:grid;overflow:auto;touch-action:pan-y}
-#inicio{align-content:end;justify-items:center;padding:20px 16px max(20px,3vh);background:linear-gradient(#0000 25%,#150b1dcc 78%)}
-#inicio h1{font:400 clamp(76px,19vw,190px)/.8 Chango,sans-serif;color:var(--oro);-webkit-text-stroke:.055em var(--rojo);paint-order:stroke fill;text-shadow:0 .05em 0 #6d0f1b,0 .09em .12em #0009;letter-spacing:-.02em}
-#inicio>p{color:#fff;font-weight:700;font-size:clamp(17px,2.4vw,22px);text-align:center;margin:18px 0 16px;text-shadow:0 1px 5px #000}
-#ramales{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(900px,100%)}
-#ramales button{background:var(--crema);border-radius:12px;padding:14px 16px;text-align:left;border:4px solid var(--rojo);box-shadow:inset 0 0 0 3px var(--oro),0 5px 0 #4d0a14}
-#ramales button:hover{background:#fff}
-#ramales button:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--oro),0 1px 0 #4d0a14}
-#ramales b{display:block;font:400 20px/1.1 Chango,sans-serif;color:var(--rojo)}
-#ramales span{display:block;margin-top:5px;font-size:15px}
-#ayuda{color:#fff;font-size:15px;margin-top:14px;text-align:center}
-@media (max-width:640px){#ramales{grid-template-columns:1fr;gap:9px}#ramales button{padding:10px 14px}#inicio>p{margin:12px 0}}
-#carga{color:#fff;font-weight:700;margin-top:10px;width:min(420px,90%);text-align:center}#riel{height:10px;border-radius:6px;background:#0008;border:2px solid #fff;margin-top:8px;overflow:hidden}#barra{display:block;height:100%;width:0;background:var(--oro);transition:width .3s}#espera{color:#fff;font-weight:700;margin-top:10px}#lcal{color:#fff;margin-top:10px;font-size:15px}#lcal select{font:700 16px Archivo;border-radius:8px;border:0;padding:6px 8px;margin-left:6px}#inicio #cred{color:#fffc;font-weight:500;font-size:13px;margin:8px 0 0}
-#ramales{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:min(1160px,100%)!important}@media(max-width:900px){#ramales{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-</style>
-<section class="pantalla" id="inicio">
+<main class="pantalla" id="inicio">
   <h1>Bondi</h1>
-  <p>Llevá al pasaje de punta a punta. Contamos las puteadas.</p>
-  <div id="ramales" hidden></div>
-  <div id="carga"><div id="cargaT">Calentando el motor. Son unos 27 MB la primera vez.</div><div id="riel"><i id="barra"></i></div></div>
-  <div id="espera" hidden>Cargando el barrio…</div>
-  <div id="ayuda"></div>
-  <label id="lcal">Calidad <select id="calidad"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
-  <p id="cred"><span id="credT">Calles: © colaboradores de OpenStreetMap (ODbL). Edificios y árboles: GCBA, BA Data (CC BY 2.5 AR). Gente: Microsoft Rocketbox (MIT).</span> <button id="verCred" type="button">Ver todos los créditos</button></p>
-</section>
+  <p id="lema"></p>
+  <div id="carga"><div id="cargaT" role="status"></div><div id="riel"><i id="barra"></i></div><button class="bot rojo" id="reintentar" data-t="reintentar" hidden></button></div>
+  <div id="menu" hidden>
+    <div id="ramales"></div>
+    <div id="opciones"></div>
+    <p id="dModo"></p>
+    <div id="acciones">
+      <button class="bot oro" id="bDes"></button><button class="bot" id="bTal" data-t="taller"></button><button class="bot" id="bLog" data-t="logros"></button><button class="bot" id="bAju" data-t="ajustes"></button><button class="bot" id="bIns" data-t="instalar" hidden></button>
+    </div>
+    <p id="ayuda"></p>
+  </div>
+  <div id="espera" role="status" hidden data-t="barrio"></div>
+  <p id="cred"><span data-t="credito"></span> <button id="verCred" type="button" data-t="creditos"></button></p>
+</main>
 
-<style>#verCred{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px}#dcred{width:min(760px,94vw);height:min(80vh,700px);border:0;border-radius:12px;padding:0;background:#fffaf0;color:#1d1726}#dcred pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 Archivo,sans-serif;margin:0;padding:18px 20px 70px}#dcred button{position:fixed;inset:auto auto 24px 50%;transform:translateX(-50%);min-height:44px;padding:0 22px;border:0;border-radius:10px;background:#c9202f;color:#fff;font:800 16px Archivo,sans-serif}</style>
-<dialog id="dcred"><pre></pre><form method="dialog"><button>Cerrar</button></form></dialog>
-<style>
-#fin{place-items:center;padding:16px;background:#150b1db0}
-#boleto{width:min(380px,100%);background:#fffaf0;padding:22px 22px 24px;position:relative;box-shadow:0 14px 40px #0009;--d:radial-gradient(circle at 8px 0,#0000 7px,#000 7.5px) 0 0/16px 100%;mask:var(--d);-webkit-mask:var(--d)}
-#boleto header{display:flex;justify-content:space-between;align-items:end;border-bottom:3px dashed #1d172655;padding-bottom:10px}
-#boleto header b{font:400 25px/1 Chango,sans-serif;color:var(--rojo)}
-#boleto header span{font-size:14px;text-align:right}
-#fPut{font:400 96px/.9 Chango,sans-serif;color:var(--rojo);margin-top:16px}
-#fFrase{font:400 21px/1.15 Chango,sans-serif;margin:4px 0 12px}
-#boleto dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:16px}
-#boleto dd{font-weight:800;text-align:right}
-#fTit{margin:14px 0 16px;padding:9px 12px;background:var(--azul);color:#fff;font-weight:800;border-radius:8px;text-align:center}
-#boleto nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#boleto nav>*{min-height:46px;border-radius:10px;font-weight:800;display:grid;place-items:center;text-decoration:none;color:#fff;background:var(--tinta);text-align:center;padding:4px 8px}
-#boleto nav #otra{background:var(--rojo);grid-column:1/-1}
-</style>
 <section class="pantalla" id="fin" hidden>
-  <div id="boleto">
+  <div id="boleto" role="dialog" aria-labelledby="fTit">
     <header><b>Línea 1010</b><span id="fRamal"></span></header>
-    <div id="fPut"></div><div id="fFrase"></div>
-    <dl><dt>Pasajeros que llegaron</dt><dd id="fPas"></dd><dt>Choques</dt><dd id="fCho"></dd><dt>Semáforos en rojo</dt><dd id="fMul"></dd><dt>Paradas salteadas</dt><dd id="fSal"></dd><dt>Horario</dt><dd id="fHor"></dd></dl>
-    <div id="fTit"></div>
-    <nav><button id="otra">Otra vuelta</button><a id="aX" target="_blank" rel="noopener">Publicar en X</a><button id="copiar">Copiar resultado</button><button id="menu" style="grid-column:1/-1;background:#5a5266">Cambiar de ramal</button></nav>
+    <div>
+      <div id="fArriba"><div id="fPts"></div><div id="fEst"></div></div>
+      <div id="fFrase"></div><div id="fNota"></div><div id="fGano" hidden></div>
+      <dl id="fDatos"></dl>
+    </div>
+    <div>
+      <ul class="lista" id="fObj"></ul>
+      <div id="fTit"></div>
+      <nav><button class="bot rojo ancho" id="otra" data-t="otra"></button><button class="bot tinta" id="bComp" data-t="compartir"></button><a class="bot tinta" id="aX" target="_blank" rel="noopener" data-t="enX"></a><button class="bot gris ancho" id="menuF" data-t="cambiar"></button></nav>
+    </div>
   </div>
 </section>
 
+<dialog id="dpausa" aria-labelledby="hp"><header><h2 id="hp" data-t="pausa"></h2></header><div class="cuerpo"><h3 data-t="objetivos"></h3><ul class="lista" id="pObj"></ul><nav>
+  <button class="bot rojo" id="pSeg" data-t="seguir" autofocus></button><button class="bot" id="pAju" data-t="ajustes"></button><button class="bot" id="pFoto" data-t="foto"></button><button class="bot" id="pComp" data-t="completa"></button><button class="bot gris" id="pRei" data-t="reiniciar"></button><button class="bot gris" id="pSal" data-t="salir"></button></nav></div></dialog>
+<dialog id="dajustes" aria-labelledby="ha"><header><h2 id="ha" data-t="ajustes"></h2><button class="x" data-ta="cerrar"></button></header><div id="solapas" role="tablist"></div><div class="cuerpo" id="aCuerpo" role="tabpanel" tabindex="-1"></div><div id="pieA"><span id="pieT"></span><button class="bot gris" id="aFab" data-t="fabrica"></button></div></dialog>
+<dialog id="dtaller" aria-labelledby="ht"><header><h2 id="ht" data-t="taller"></h2><button class="x" data-ta="cerrar"></button></header><div class="cuerpo"><p id="tTxt"></p><div class="grilla" id="tGri"></div></div></dialog>
+<dialog id="dlogros" aria-labelledby="hl"><header><h2 id="hl" data-t="logros"></h2><button class="x" data-ta="cerrar"></button></header><div class="cuerpo"><p id="lTxt"></p><div class="grilla" id="lGri"></div></div></dialog>
+<dialog id="dcred" aria-labelledby="hc"><header><h2 id="hc">Créditos</h2><button class="x" data-ta="cerrar"></button></header><div class="cuerpo"><pre tabindex="0"></pre></div></dialog>
+
+<div id="dfoto" hidden><span data-t="ayudaF"></span><label><span data-t="lente"></span><input type="range" id="fLente" min="18" max="90" value="48"></label><button class="bot oro" id="fSacar" data-t="sacar"></button><button class="bot gris" id="fVolver" data-t="listoF"></button></div>
+<div id="medidor" aria-hidden="true" hidden></div>
+<div id="tostadas" role="status"></div>
+<noscript>Bondi necesita JavaScript para andar.</noscript>
 <script type="module" src="juego.js"></script>
 </body>
 </html>
