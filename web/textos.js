@@ -70,7 +70,7 @@ export const num = n => Math.round(n).toLocaleString(A.idioma === 'en' ? 'en-US'
 export function traducir(d = document) { document.documentElement.lang = A.idioma === 'en' ? 'en' : 'es-AR'; d.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); d.querySelectorAll('[data-ta]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.ta)); e.title = t(e.dataset.ta); }); }
 
 // Qué significa cada tipo: 0 sacudón, 1 choque, 2 susto en la vereda, 3 pide parada, 4 agradece, 5 sube, 6 parada mal hecha, 7 charla, 8 rojo, 9 tarde, 10 bocinazo, 11 perdido.
-const PORTENO = {
+const BASE = {
   0: ['¡Pará, animal, que no llevás vacas!', '¡Eh, chofer, más despacio!', '¡La puta madre, me partí la rodilla!', '¡Se me volcó el mate, boludo!', '¿Dónde te dieron el registro, en una rifa?', '¡Aflojá, Fangio!', '¡Casi me rompo los dientes, pelotudo!', '¡Nos vas a matar a todos, salame!', '¡Frená como la gente, che!', '¡Mi vieja maneja mejor y no tiene auto!'],
   1: ['¡La puta que te parió!', '¡Pelotudo, mirá lo que me hiciste!', '¡La concha de tu madre, recién lo pagué!', '¿Qué hacés, boludo? ¿Estás ciego?', '¡Andá a manejar un triciclo, forro!', '¡Bajate si sos guapo!', '¡Me hiciste mierda el auto!', '¡Largá el celular, gil!', '¡La reputísima madre que te re mil parió!', '¡Aprendé a manejar, salame!', '¡Animal! ¡Bestia! ¡Colectivero tenías que ser!', '¿Y ahora quién me paga esto, pelotudo?'],
   2: ['¡Eh, la vereda es para caminar, pelotudo!', '¡Casi me pisás, hijo de mil!', '¡Estás del tomate, flaco!', '¡Fijate por dónde vas, boludo!', '¡La concha de la lora, qué susto!', '¡Asesino!'],
@@ -102,18 +102,46 @@ const PORTENO = {
   28: ['¡Te llevaste puesto el tacho!', '¡Epa, qué fue eso!', '¡Eso lo pagamos todos!'],
   29: ['¡Trabajadores, unidos, adelante!', '¡Que se escuche, que se escuche!', '¡Queremos respuestas, queremos respuestas!', '¡Acá estamos, no nos vamos!'],
   30: ['¿Qué te pasa a vos, eh?', '¡Vení, vení si te la bancás!', '¡No me toques!', '¡Calmate, flaco, calmate!'],
+  31: ['¡Avanzá, que está verde!', '¡Eh, no te cruces!', '¡Poné el guiño, che!', '¡Más despacio, que hay gente!', '¡Corré ese auto de ahí!', '¡Siempre lo mismo en esta esquina!', '¡Mirá cómo estacionó ese!', '¡Hace una hora que estoy acá!'],
 };
+// Lo que se agrega en lenguaje porteño. El familiar no usa nada de esta lista.
+const GROSERAS = {
+  0: ['¡La concha de tu hermana, frená!', '¡Me cago en la mierda, me caí de orto!', '¡Manejás como el culo, hermano!', '¡Pará, la reputa que te parió!', '¡Me hiciste mierda la espalda, pelotudo!'],
+  1: ['¡Te voy a cagar a trompadas, bajate!', '¡Sos un pelotudo importante!', '¡Metete el colectivo en el orto!', '¡La concha bien de tu madre, mi auto!', '¡Mirá cómo me dejaste el paragolpes, sorete!'],
+  2: ['¡Casi me hacés mierda, hijo de puta!', '¡Andá a la puta que te parió!', '¡Me cagué todo, boludo!', '¡Frená, la concha de tu madre!'],
+  6: ['¡Pará, la concha de tu madre, que bajo acá!', '¡Ahora me vuelvo caminando, sorete!', '¡Te toqué el timbre tres veces, sordo de mierda!'],
+  7: ['Está todo carísimo, la puta madre.', 'Qué olor a culo que hay acá, abran la ventana.', '¿Quién carajo se tiró un pedo?', 'Me tienen las bolas llenas en el laburo.', 'No cabe ni un forro más acá adentro.'],
+  8: ['¡Rojo, la puta madre, era rojo!', '¡Nos vas a hacer mierda a todos, boludo!'],
+  9: ['¡Metele pata, la puta madre, que me echan!', 'Me cago en este bondi, siempre tarde.', '¡Dale, carajo, que no llego una mierda!'],
+  10: ['¡Mové el culo, la puta madre!', '¡Dale, pelotudo, que está verde!', '¡Arrancá, la concha de tu hermana!', '¡Sacá esa cafetera de mierda!'],
+  11: ['¿A dónde carajo nos llevás?', '¡Por acá no es, pelotudo!'],
+  12: ['Otra vez rompieron la calle, la puta madre.', 'Cobran una fortuna para hacer esta mierda.', '¡Terminen la obra de una vez, carajo!'],
+  13: ['¡La puta madre, justo hoy la marcha!', '¡Dejen pasar, carajo, que tengo que laburar!', 'Tienen razón, estamos todos hasta las pelotas.'],
+  14: ['¡A la mierda, cómo quedó ese auto!', '¡Uh, se hicieron bosta!', 'Andan todos como el orto manejando.'],
+  15: ['¡Cagalo a trompadas!', '¡Se están cagando a piñas, mirá!', 'Dos pelotudos grandes peleando en la calle.'],
+  16: ['¡Qué pedo que tienen estos!', 'Yo laburando y estos en pedo, la puta madre.'],
+  17: ['Llueve como la puta madre.', 'Me cagué mojando, tengo las medias hechas sopa.'],
+  18: ['¡Metete la bocina en el orto!', '¡Pará con la bocina, la puta que te parió!', '¡Me rompiste los huevos con esa bocina!'],
+  21: ['¡Andate a cagar, amargo!', '¡Metete el boleto en el culo!', '¡Ojalá se te rompa esta mierda!'],
+  22: ['¡Bien, carajo, así se hace!'],
+  23: ['¡Yo pagué, la puta madre, que pague él también!', '¡Siempre los mismos vivos de mierda!'],
+  26: ['¿Desvío? ¡La concha de la lora!', '¡Uh, no, la puta madre, no llego más!'],
+  28: ['¡A la mierda, lo hiciste bosta!', '¡Pero la puta madre, mirá por dónde vas!'],
+  30: ['¡Te voy a cagar a trompadas, sorete!', '¡Chupame un huevo!', '¡Repetilo, la concha de tu madre!', '¡Soltame, la puta que te parió!', '¡Vos sos un cagón de mierda!'],
+  31: ['¡Avanzá, la concha de tu madre!', '¡Poné el guiño, hijo de puta!', '¡Andá a la mierda!', '¡Corré ese auto, sorete!', '¿Qué mirás, gil de goma?', '¡Estacionás como el orto!', '¡La puta madre, hace una hora que estoy acá!', '¡Aprendé a manejar, pedazo de boludo!', '¡No me toqués bocina, pelotudo!', '¡Me tenés las pelotas llenas!'],
+};
+const PORTENO = Object.fromEntries(Object.entries(BASE).map(([k, l]) => [k, [...l, ...(GROSERAS[k] ?? [])]]));
 const FAMILIAR = {
   0: ['¡Despacito, que no somos bolsas de papa!', '¡Eh, chofer, más despacio!', '¡Ay, mi rodilla!', '¡Se me volcó el mate!', '¿Dónde te dieron el registro, en una rifa?', '¡Aflojá, Fangio!', '¡Casi salgo volando!', '¡Agárrense todos!', '¡Frená como la gente, che!', '¡Mi abuela maneja mejor y no tiene auto!'],
   1: ['¡Mirá lo que me hiciste!', '¡Uy, recién lo había lavado!', '¡Recién lo terminé de pagar!', '¿Pero no me viste?', '¡Andá a manejar un triciclo!', '¡Ay, mi autito!', '¡Me dejaste el auto como un acordeón!', '¡Mirá para adelante!', '¡Qué desastre, che!', '¡Aprendé a manejar!', '¡Colectivero tenías que ser!', '¿Y ahora quién me paga esto?'],
   2: ['¡Eh, la vereda es para caminar!', '¡Uy, casi me pisás!', '¡Estás del tomate, flaco!', '¡Fijate por dónde vas!', '¡Mamita, qué susto!', '¡Cuidado, señor!'],
-  3: PORTENO[3], 4: ['¡Gracias, maestro!', '¡Gracias, capo!', '¡Chau, suerte!', '¡Un fenómeno, chofer!', '¡Por fin llegamos!'], 5: PORTENO[5],
+  3: BASE[3], 4: ['¡Gracias, maestro!', '¡Gracias, capo!', '¡Chau, suerte!', '¡Un fenómeno, chofer!', '¡Por fin llegamos!'], 5: BASE[5],
   6: ['¡Eh, la parada!', '¡Te la pasaste!', '¡Pará que me quedo arriba!', '¡Yo me bajaba ahí!', '¡Abrí la puerta, por favor!', '¡Ahora tengo que caminar!'],
-  7: PORTENO[7], 8: ['¡Estaba en rojo!', '¡Rojo, chofer, rojo!', '¡Te comiste el semáforo!', '¡El rojo es para frenar!'], 9: PORTENO[9],
-  ...Object.fromEntries(Object.entries(PORTENO).filter(([k]) => k > 11)),
-  10: ['¡Dale, que es para hoy!', '¡Mové esa heladera!', '¡Dale, arrancá!', '¡Correte, tortuga!', '¿Te dormiste?'], 11: PORTENO[11].map(f => f.replace('¿Nos estás secuestrando?', '¿Nos fuimos de excursión?')),
+  7: BASE[7], 8: ['¡Estaba en rojo!', '¡Rojo, chofer, rojo!', '¡Te comiste el semáforo!', '¡El rojo es para frenar!'], 9: BASE[9],
+  ...Object.fromEntries(Object.entries(BASE).filter(([k]) => k > 11)),
+  10: ['¡Dale, que es para hoy!', '¡Mové esa heladera!', '¡Dale, arrancá!', '¡Correte, tortuga!', '¿Te dormiste?'], 11: BASE[11].map(f => f.replace('¿Nos estás secuestrando?', '¿Nos fuimos de excursión?')),
 };
 export const frases = k => { const F = A.lenguaje === 'familiar' ? FAMILIAR : PORTENO; return F[k] ?? F[7]; };
 /** Nombre del archivo de voz de una frase: el mismo cálculo está en herramientas/voces.py. */
 export const huella = x => { let h = 2166136261; for (const c of new TextEncoder().encode(x)) h = Math.imul(h ^ c, 16777619) >>> 0; return h.toString(16).padStart(8, '0'); };
-export const PRUEBA = { PORTENO, FAMILIAR, ES, EN };
+export const PRUEBA = { BASE, PORTENO, FAMILIAR, ES, EN };

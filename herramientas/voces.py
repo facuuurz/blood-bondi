@@ -9,7 +9,7 @@ voz = PiperVoice.load(f'{MO}/es_AR-daniela-high.onnx', config_path=f'{MO}/es_AR-
 def lee(t, vel): return np.concatenate([c.audio_float_array for c in voz.synthesize(t, SynthesisConfig(length_scale=1/vel, noise_scale=.75, noise_w_scale=.9))]).astype(np.float64)
 # nombre: tono, timbre (menos de 1 es una garganta más larga), velocidad, temblor
 VOCES = dict(f=[(1, 1, 1, 0), (1.10, 1.05, 1.06, 0), (.90, .96, .90, .018), (.95, .98, 1.02, 0)], m=[(.55, .85, 1, 0), (.49, .815, .97, 0), (.62, .885, 1.08, 0), (.56, .84, .88, .02)])
-GRITA = {0, 1, 2, 6, 8, 10, 15, 18, 21, 28, 29, 30}
+GRITA = {0, 1, 2, 6, 8, 10, 15, 18, 21, 28, 29, 30, 31}
 def cambia(x, tono, timbre, temblor, grita):
     f0, t = pw.harvest(x, SR, f0_floor=70, f0_ceil=520); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); v = f0 > 0
     if v.any():
