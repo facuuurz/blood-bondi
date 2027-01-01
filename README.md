@@ -19,6 +19,7 @@ Abrí http://localhost:8000. Ya viene compilado. Se puede elegir la calidad en A
 - **Arriba del colectivo**: gente que sube sin pagar y vos decidís (E o Q), inspectores, vendedores ambulantes y pasajeros que comentan lo que ven.
 - **Voces argentinas**: cada frase tiene una grabación de mujer y una de varón. Para usar voces propias, reemplazá los archivos de `web/voces`.
 - **Barrio**: fachadas nuevas, bares con mesas afuera, boliches de noche, lotes completos y muebles de vereda en su lugar, que se pueden chocar.
+- **Pasacalles**: en Abasto y Almagro hay un mensaje para Mariano.
 - **Semáforos**: miran a quien maneja, se leen de lejos y el tablero dice si conviene cruzar o frenar.
 - **Menú**: primero se elige el recorrido; después se ve su mapa y se elige modo, hora y clima.
 
