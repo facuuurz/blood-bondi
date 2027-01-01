@@ -41,7 +41,7 @@ function dibujarGlobos(h, W, H) {
   if (nCajas++ % 20 === 0) { acomodar(W); piso = $('velo').getBoundingClientRect().top || H - 90; cajas = [document.querySelector('.izq'), $('derecha'), $('centro')].map(e => e.getBoundingClientRect()); }
   let adentro = 0; for (let k = 0; k < 6; k++) {
     const b = 40 + k * 8, d = globos[k], vida = h[b + 3]; if (!jugando || vida <= 0) { d.hidden = true; continue; }
-    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const l = frases(h[b + 4]), quien = h[b + 5] / 1000 | 0; let i = h[b + 5] % 1000 % l.length; for (let q = 0; q < l.length && globos.some(g => g.textContent === l[i]); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.className = h[b + 6] ? 'adentro' : ENOJO.has(h[b + 4]) ? 'calle' : ''; const ex = h[b] - h[31], ey = h[b + 1] - h[32], le = Math.hypot(ex, ey) || 1; S.decir(l[i], { grita: GRITA.has(h[b + 4]), quien, lejos: h[b + 6] ? 0 : le, pan: h[b + 6] ? (k % 3 - 1) * .3 : Math.max(-.9, Math.min(.9, (-ex * Math.sin(h[34]) + ey * Math.cos(h[34])) / le)) }); }
+    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const quien = h[b + 5] / 1000 | 0, l = frases(h[b + 4], quien); if (!l.length) { h[b + 3] = 0; d.hidden = true; continue; } let i = h[b + 5] % 1000 % l.length; for (let q = 0; q < l.length && globos.some(g => g.textContent === l[i]); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.className = h[b + 6] ? 'adentro' : ENOJO.has(h[b + 4]) ? 'calle' : ''; const ex = h[b] - h[31], ey = h[b + 1] - h[32], le = Math.hypot(ex, ey) || 1; S.decir(l[i], { grita: GRITA.has(h[b + 4]), quien, lejos: h[b + 6] ? 0 : le, pan: h[b + 6] ? (k % 3 - 1) * .3 : Math.max(-.9, Math.min(.9, (-ex * Math.sin(h[34]) + ey * Math.cos(h[34])) / le)) }); }
     if (!A.globos) { d.hidden = true; continue; } d.hidden = false; const w = d.offsetWidth, hh = d.offsetHeight; let x, y;
     if (h[b + 6]) { x = W / 2 + (k % 2 ? 1 : -1) * W * .12; y = H * (cam === 0 ? .30 : .26) + adentro++ * (hh + 8); }
     else { const p = [h[b], h[b + 2] + .6, h[b + 1]], c = [0, 1, 3].map(r => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r]); if (c[2] > .5) { x = (c[0] / c[2] * .5 + .5) * W; y = (.5 - c[1] / c[2] * .5) * H - hh - 10; } else { x = c[0] > 0 ? W * .16 : W * .84; y = H * .46; } }
@@ -99,7 +99,7 @@ const decidir = v => { if (jugando && hud()[120] > 0) { const q = hud()[122]; E.
 $('cSi').onclick = e => { decidir(1); e.currentTarget.blur(); }; $('cNo').onclick = e => { decidir(0); e.currentTarget.blur(); };
 
 // ── La calle viva ──
-let suc = { lista: [], gente: [], fiestas: [], bares: [] }, tCanto = 0, tCom = 0, tCalle = 6, ruidos = [], nRu = 0;
+let suc = { lista: [], gente: [], fiestas: [], bares: [] }, tCanto = 0, tCom = 0, tCalle = 6, tDesc = 25, ruidos = [], nRu = 0;
 const COMENTA = { pozo: 12, caños: 12, asfalto: 12, marcha: 13, choque: 14, moto: 14, pelea: 15 };
 /** El pasaje comenta lo que ve y la calle hace su ruido. */
 function calleViva(h, dt) {
@@ -110,6 +110,8 @@ function calleViva(h, dt) {
   }
   // Cada tanto alguien de la calle le grita a otro: un auto parado o un vecino.
   if ((tCalle -= dt) <= 0) { const cerca = []; for (let i = 0; i < 150; i++) { const o = OF.cars.p + i * 32, d = Math.hypot(F[o + 2] - h[31], F[o + 3] - h[32]); if (U[o] && d > 5 && d < 30) cerca.push([F[o + 2], F[o + 3], 1.9, i % 10]); } for (const p of suc.gente) { const d = Math.hypot(p.x - h[31], p.y - h[32]); if (d > 4 && d < 24 && !p.baila) cerca.push([p.x, p.y, 2.2, p.quien]); } tCalle = 3; if (cerca.length) { const [x, y, z, q] = cerca[Math.random() * cerca.length | 0]; E.remark(G, 31, x, y, z, 0, q); tCalle = viaje.modo === 'paseo' ? 16 + Math.random() * 14 : 8 + Math.random() * 9; } }
+  // Los descansos: al chofer si va lento o porque sí, y entre los que viajan.
+  if ((tDesc -= dt) <= 0) { tDesc = 20 + Math.random() * 22; const k = Math.random() < .55 ? 32 : 33; if (h[2] > 2 && !h[33] && h[120] < 1 && frases(k).length) E.remark(G, k, 0, 0, 0, 1, 0); }
   for (const b of suc.fiestas) if (!b.dicho && tCom <= 0 && Math.hypot(b.x - h[31], b.y - h[32]) < 26) { b.dicho = 1; tCom = 6; E.remark(G, 16, 0, 0, 0, 1, 0); } if (viaje.clima === 'lluvia' && !suc.llueve && tCom <= 0 && h[93] > 160) { suc.llueve = 1; tCom = 5; E.remark(G, 17, 0, 0, 0, 1, 0); }
   if (nRu++ % 12 === 0) { const c = Math.cos(h[34]), s = Math.sin(h[34]), q = (tipo, o) => { const dx = o.x - h[31], dy = o.y - h[32], d = Math.hypot(dx, dy); return d < 80 && { tipo, d, pan: Math.max(-.9, Math.min(.9, (-dx * s + dy * c) / (d || 1))) }; }; ruidos = [...suc.lista.map(x => x.tipo === 'pozo' || x.tipo === 'caños' ? q('martillo', x) : x.tipo === 'marcha' ? q('bombos', x) : null), ...suc.fiestas.map(x => q('fiesta', x)), ...suc.bares.map(x => q('bar', x))].filter(Boolean); }
 }
@@ -144,7 +146,7 @@ function ejes(I, d) { const [off, f, N] = desdeBin(I, d), e = off('edges'), c = 
 function ponerLuz(d) { const T = mot.T, x = new T.Texture(d.luz); x.flipY = false; x.minFilter = T.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; mot.u.uLuz.value = x; const [a, b] = d.meta.limites; mot.u.uLuzR.value.set(a, b, d.luz.width * 2.5, d.luz.height * 2.5); }
 
 // ── Viajes ──
-let precargo = false; const todasLasFrases = () => [...Array(32).keys()].flatMap(k => frases(k));
+let precargo = false; const todasLasFrases = () => [...Array(34).keys()].flatMap(k => frases(k));
 /** `juega` 1 es un viaje; 0 deja al colectivo andando solo detrás del menú. */
 async function empezar(juega, ramal = viaje.ramal, op = {}) {
   if (empezar.ya) return; empezar.ya = true;

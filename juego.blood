@@ -575,6 +575,7 @@ fn aboard(mut g: G) {
         let i = spawn(mut g, WAITING, h.x + c * 3.2 - s * 0.9, h.y + s * 3.2 + c * 0.9, g.count[N_HALTS])
         if i < PEOPLE {
             g.vend = i
+            g.people[i].who = 6
             g.vendt = 0.0
             g.vendx = -4.2
             g.hud[125] = i.to_f32() + 1.0

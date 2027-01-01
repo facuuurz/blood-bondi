@@ -1,5 +1,7 @@
 // Textos de la interfaz en castellano y en inglés, y las frases del pasaje y de la calle.
 import { A } from './ajustes.js';
+import { NUEVAS } from './frases.js';
+import { GRABADAS } from './grabadas.js';
 const ES = {
   lema: 'Llevá al pasaje de punta a punta. Contamos las puteadas.', lemaF: 'Llevá al pasaje de punta a punta. Contamos los retos.',
   cargando: 'Calentando el motor. Son unos 27 MB la primera vez.', barrio: 'Cargando el barrio…', reintentar: 'Probar de nuevo', noGl: 'Este navegador no tiene WebGL 2. Probá con otro.', noCarga: 'No se pudo cargar el juego. Revisá la conexión.', perdio: 'La placa de video dejó de responder. Hay que volver a cargar.',
@@ -143,7 +145,15 @@ const FAMILIAR = {
   ...Object.fromEntries(Object.entries(BASE).filter(([k]) => k > 11)),
   10: ['¡Dale, que es para hoy!', '¡Mové esa heladera!', '¡Dale, arrancá!', '¡Correte, tortuga!', '¿Te dormiste?'], 11: BASE[11].map(f => f.replace('¿Nos estás secuestrando?', '¿Nos fuimos de excursión?')),
 };
-export const frases = k => { const F = A.lenguaje === 'familiar' ? FAMILIAR : PORTENO; return F[k] ?? F[7]; };
+/** Las frases que puede decir `quien` en ese momento. Sin `quien`, todas las que tienen grabación. */
+export const frases = (k, quien) => {
+  const fam = A.lenguaje === 'familiar', F = fam ? FAMILIAR : PORTENO, n = (NUEVAS[k] ?? []).filter(f => { const g = GRABADAS[huella(f)]; return g && !(fam && MALAS.test(f)) && (quien == null || g === 'v' || (g === 'f') === MUJERES.has(quien)); });
+  // El vendedor y el que se queda abajo hablan a su manera: si ya están sus frases, no usan las viejas.
+  return !fam && n.length && (k === 24 || k === 25) ? n : [...(F[k] ?? []), ...n];
+};
+export const MUJERES = new Set([1, 2, 7, 8, 9]);
+/** Lo que no puede salir en el lenguaje familiar. */
+export const MALAS = /put[ao]|pelotud|bolud|concha|forro|mierda|hijo de|animal|bestia|salame|asesin|secuestr|garpe|garca|matar|reput|cag[aáoóuóú]|cagazo|culo|\borto\b|sorete|carajo|huevo|pelotas|bosta|en pedo|un pedo|\bjeta\b|\bgil\b/i;
 /** Nombre del archivo de voz de una frase: el mismo cálculo está en herramientas/voces.py. */
 export const huella = x => { let h = 2166136261; for (const c of new TextEncoder().encode(x)) h = Math.imul(h ^ c, 16777619) >>> 0; return h.toString(16).padStart(8, '0'); };
-export const PRUEBA = { BASE, PORTENO, FAMILIAR, ES, EN };
+export const PRUEBA = { NUEVAS, GRABADAS, BASE, PORTENO, FAMILIAR, ES, EN };
