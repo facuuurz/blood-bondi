@@ -58,18 +58,20 @@ function radio() { const T = TEMAS[A.emisora]; if (!T || !A.vRadio) { pique = ac
 
 // ── Voces grabadas ──
 // Cada frase tiene un archivo en voces/f y otro en voces/m. Para poner una grabación propia, se reemplaza el archivo.
+// Con dos tandas, los jóvenes y el obrero usan f2 y m2, y los demás f y m.
+export const TANDAS = 1; const JOVENES = new Set([2, 3, 6, 8]), voz = q => (MUJERES.has(q) ? 'f' : 'm') + (TANDAS > 1 && JOVENES.has(q) ? 2 : '');
 const MUJERES = new Set([1, 2, 7, 8, 9]), voces = new Map(); let hablando = [];
 const traer = (g, x) => { const k = `${g}/${huella(x)}`; if (!voces.has(k)) { if (voces.size > 140) voces.delete(voces.keys().next().value); voces.set(k, fetch(`voces/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).catch(() => { voces.delete(k); return null; })); } return voces.get(k); };
 const callar = () => { for (const v of hablando) try { v.s.stop(); } catch { } hablando = []; };
 /** Dice una frase con la voz de esa persona. `quien` es el número de personaje, `pan` el costado y `lejos` los metros (0 si es adentro). */
 export async function decir(x, { grita = false, quien = 0, pan = 0, lejos = 0 } = {}) {
   if (!ac || mudo || !A.hablar || A.vGeneral * A.vVoces <= 0 || lejos > 45) return; const t0 = ac.currentTime; hablando = hablando.filter(v => v.fin > t0); if (hablando.length >= (grita ? 3 : 2)) { if (!grita) return; const v = hablando.shift(); try { v.s.stop(); } catch { } }
-  const b = await traer(MUJERES.has(quien) ? 'f' : 'm', x); if (!b || mudo || ac.state !== 'running' || ac.currentTime - t0 > 1.2) return; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; s.playbackRate.value = [1, .95, 1.03, .96, .94, 1, 1.05, 1.02, 1.07, .99][quien % 10]; g.gain.value = (grita ? 1.25 : 1) * (lejos ? Math.min(1, 7 / (lejos + 2)) : .9);
+  const b = await traer(voz(quien), x); if (!b || mudo || ac.state !== 'running' || ac.currentTime - t0 > 1.2) return; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; s.playbackRate.value = [1, .97, 1.02, .98, .96, 1, 1.03, 1.01, 1.03, .99][quien % 10]; g.gain.value = (grita ? 1.25 : 1) * (lejos ? Math.min(1, 7 / (lejos + 2)) : .9);
   s.connect(g); if (lejos) { const e = ac.createBiquadFilter(); e.type = 'lowpass'; e.frequency.value = Math.max(1400, 9000 - lejos * 190); g.connect(e); const p = ac.createStereoPanner?.(); if (p) { p.pan.value = pan; e.connect(p); p.connect(canal.voces); } else e.connect(canal.voces); } else g.connect(canal.voces); s.start(); const d = b.duration / s.playbackRate.value; hablando.push({ s, fin: t + d }); bajaRadio = t + d;
 }
 let bajaRadio = 0;
 /** Baja las frases de a poco mientras se juega, para que la primera vez no lleguen tarde. */
-export async function precargar(l) { for (const x of l) for (const g of ['f', 'm']) { if (!vivo2) return; try { await fetch(`voces/${g}/${huella(x)}.mp3`, { priority: 'low' }).then(r => r.arrayBuffer()); } catch { } await new Promise(r => setTimeout(r, 40)); } } const vivo2 = true;
+export async function precargar(l) { if (navigator.connection?.saveData) return; for (const x of l) for (const g of TANDAS > 1 ? ['f', 'm', 'f2', 'm2'] : ['f', 'm']) { if (!vivo2) return; try { await fetch(`voces/${g}/${huella(x)}.mp3`, { priority: 'low' }).then(r => r.arrayBuffer()); } catch { } await new Promise(r => setTimeout(r, 40)); } } const vivo2 = true;
 
 // ── Lo que se oye en la calle ──
 let esc = null, tEsc = 0, golpe = 0;

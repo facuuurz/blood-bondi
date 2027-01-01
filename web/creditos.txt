@@ -27,9 +27,8 @@ Avatares usados, con mallas reducidas, texturas rearmadas en atlas y canas pinta
 - `secretaria`: Adults/Female_Adult_02
 Animaciones: caminar (`*_walk_neutral*`), parado (`*_idle_neutral*`) y sentado (`*_sit_chair_idle_*`). Los clips agarrado, puteando y susto son poses propias. También se usaron estas mallas para las figuras de bronce y piedra de `hitos.glb` y el jinete de `estatua`.
 
-## Voces (`voces/f`, `voces/m`)
-Generadas para el juego con Piper (MIT) y la voz `es_AR-daniela-high`, entrenada con el corpus de castellano argentino de OpenSLR 61 (Google), licencia CC BY-SA 4.0. https://openslr.org/61/ https://creativecommons.org/licenses/by-sa/4.0/
-Cambios: tono, timbre y ritmo modificados con WORLD (pyworld) para las voces de varón y para variar las de mujer. Los archivos de `voces` se comparten con la misma licencia, CC BY-SA 4.0. Las frases son propias.
+## Voces (`voces`)
+Generadas con ElevenLabs (https://elevenlabs.io), con voces argentinas de su catálogo y plan pago con licencia comercial. Recortadas y emparejadas en volumen para el juego. Las frases son propias. Estos audios no tienen licencia libre: no se pueden reutilizar fuera del juego.
 
 ## Árboles (`arboles.glb`)
 Geometría y tarjetas de follaje propias (Blender y Python). Fuentes de imagen:

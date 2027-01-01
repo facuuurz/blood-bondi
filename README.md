@@ -17,7 +17,7 @@ Abrí http://localhost:8000. Ya viene compilado. Se puede elegir la calidad en A
 
 - **La calle viva**: obras con pozos, caños o asfalto nuevo, choques, motos caídas, peleas y marchas. Cada tanto una calle está cortada y el recorrido cambia, con desvío marcado en el mapa. No pasa siempre ni en el mismo lugar.
 - **Arriba del colectivo**: gente que sube sin pagar y vos decidís (E o Q), inspectores, vendedores ambulantes y pasajeros que comentan lo que ven.
-- **Voces argentinas**: cada frase tiene una grabación de mujer y una de varón. Para cambiarlas, `node herramientas/grabador.mjs grabador.html` arma una página que graba todo con ElevenLabs y sigue con Azure cuando se acaban los créditos.
+- **Voces argentinas**: cada frase tiene una grabación de mujer y una de varón. Para cambiarlas, `node herramientas/grabador.mjs grabador.html` arma una página que graba todo con ElevenLabs y sigue con Azure cuando se acaban los créditos. Después, `herramientas/meter_voces.py` las empareja y las pone en `web/voces`.
 - **Barrio**: fachadas nuevas, bares con mesas afuera, boliches de noche, lotes completos y muebles de vereda en su lugar, que se pueden chocar.
 - **Pasacalles**: en Abasto y Almagro hay un mensaje para Mariano.
 - **Semáforos**: miran a quien maneja, se leen de lejos y el tablero dice si conviene cruzar o frenar.
