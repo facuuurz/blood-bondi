@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 07:43
-**Tarea en curso:** LU-02 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 08:03
+**Tarea en curso:** LU-03 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -21,7 +21,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | CH-01 Elegir el chofer | prueba mostrada, **espera respuesta** (A: Male_Adult_14; B: Male_Adult_08) | |
 | CH-02 a CH-07 Chofer | abiertas | |
 | LU-01 Día y atardecer | cerrada | este |
-| LU-02 a LU-06 Noche, reflejos, lluvia, cielo y color | abiertas | |
+| LU-02 Noche | cerrada | este |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
@@ -162,3 +162,15 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 - Descartado: atardecer con el sol casi al oeste (dejaba Paseo Colón toda plana) y exposición fija (Congreso quedaba negra).
 - Costo: +1 orden de dibujo. Procesador en media, alternando versiones: 6,5 → 6,5 ms. En placa, alta suma ocho lecturas de textura por píxel; falta medirlo en una placa real.
 - Recursos: propio. Comparado con las fotos de atardecer enlazadas en BA-01.
+
+## LU-02
+
+- Las vidrieras iluminan vereda, asfalto, autos y gente, y la luz viene de su lado: la pendiente del mapa de luz dice la dirección. Así no lavan su propio cartel.
+- Faros de los otros vehículos sobre el asfalto y resto rojo de las luces de atrás (`web/manchas.js`): una orden de dibujo más.
+- Los cuatro semáforos más cercanos tiñen lo que tienen alrededor, en alta y ultra.
+- Cuadras con sodio anaranjado y cuadras con LED blanco. El halo y la luz del piso usan la misma cuenta (`esLed`).
+- Ventanas con lámpara cálida, fría o el azul de la tele, algunas con cortina y cuatro de cada diez apagadas.
+- Medianeras con un resto de luz de la ciudad: oscuras, pero no negras.
+- Descartado: la primera versión, con el doble de luz. Quemaba las veredas y la cuadra con LED parecía de día.
+- Costo en Corrientes de noche, alta: 564 → 566 órdenes, mismos triángulos.
+- Recursos: propio.

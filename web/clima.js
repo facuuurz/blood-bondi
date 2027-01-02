@@ -12,6 +12,9 @@ function cuadritos(n) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s, 3)); g.setAttribute('esq', new T.BufferAttribute(e, 3)); g.setIndex(new T.BufferAttribute(ix, 1)); caja(g); return g;
 }
 
+/** Cuánto de LED tiene una cuadra: la misma cuenta que `esLed` en motor.js. */
+const esLed = (x, z) => { const v = Math.sin(x * .0071 + 1.7 * Math.sin(z * .0046)) + .45 * Math.sin(z * .0093 + x * .0021) + .18, t = Math.max(0, Math.min(1, (v + .25) / .5)); return t * t * (3 - 2 * t); };
+
 export class Clima {
   constructor(mot) {
     this.mot = mot; const u = this.u = { uT: mot.u.uT, uCuanta: { value: 1 }, uOjo: { value: new T.Vector3() }, uBus: mot.u.uBus, uLuzG: { value: new T.Color(.7, .75, .8) }, uViento: { value: new T.Vector2(1.6, .5) } };
@@ -60,11 +63,11 @@ export class Clima {
   /** Halos de los faroles del mapa: un punto de luz suave en cada lámpara. */
   faroles(f) {
     if (this.halos) { this.mot.mapa.remove(this.halos); this.halos.geometry.dispose(); }
-    const n = f.length / 4, p = new Float32Array(n * 3), t = new Float32Array(n); for (let i = 0; i < n; i++) { const c = f[i * 4 + 3] === 2, a = f[i * 4 + 2], l = c ? 0 : 2.75; p.set([f[i * 4] + Math.cos(a) * l, c ? 4.4 : 9.0, f[i * 4 + 1] + Math.sin(a) * l], i * 3); t[i] = c ? .8 : 1; }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('tam', new T.BufferAttribute(t, 1)); caja(g);
+    const n = f.length / 4, p = new Float32Array(n * 3), t = new Float32Array(n), led = new Float32Array(n); for (let i = 0; i < n; i++) { const c = f[i * 4 + 3] === 2, a = f[i * 4 + 2], l = c ? 0 : 2.75; p.set([f[i * 4] + Math.cos(a) * l, c ? 4.4 : 9.0, f[i * 4 + 1] + Math.sin(a) * l], i * 3); t[i] = c ? .8 : 1; led[i] = esLed(p[i * 3], p[i * 3 + 2]); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('tam', new T.BufferAttribute(t, 1)); g.setAttribute('led', new T.BufferAttribute(led, 1)); caja(g);
     this.matHalo ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { k: { value: 0 }, r: { value: 1 }, alto: { value: 720 } },
-      vertexShader: 'attribute float tam; uniform float r,alto; varying float l; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); l=length(p.xyz); gl_Position=projectionMatrix*p; gl_PointSize=clamp(tam*r*projectionMatrix[1][1]*alto*.5/max(-p.z,.1),1.,alto*.35); }',
-      fragmentShader: 'uniform float k; varying float l; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; gl_FragColor=vec4(vec3(1.,.56,.24)*k*(pow(1.-d,3.)*.30+exp(-d*30.)*.9)*smoothstep(420.,160.,l),1.); }' });
+      vertexShader: 'attribute float tam,led; uniform float r,alto; varying float l,b; void main(){ b=led; vec4 p=modelViewMatrix*vec4(position,1.); l=length(p.xyz); gl_Position=projectionMatrix*p; gl_PointSize=clamp(tam*r*projectionMatrix[1][1]*alto*.5/max(-p.z,.1),1.,alto*.35); }',
+      fragmentShader: 'uniform float k; varying float l,b; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; gl_FragColor=vec4(mix(vec3(1.,.50,.18),vec3(.80,.87,.95),b)*k*(pow(1.-d,3.)*.30+exp(-d*30.)*.9)*smoothstep(420.,160.,l),1.); }' });
     this.halos = new T.Points(g, this.matHalo); this.halos.frustumCulled = false; this.halos.renderOrder = 7; this.mot.mapa.add(this.halos);
   }
 
