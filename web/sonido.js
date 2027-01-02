@@ -6,8 +6,17 @@ let ac, canal = {}, mudo = false, m = null, ruidoB, pique = 0, paso = 0, cambio 
 const VOL = { motor: 'vMotor', efectos: 'vEfectos', radio: 'vRadio', voces: 'vVoces' };
 export const EMISORAS = ['cumbia', 'tango', 'rock', 'apagada'];
 
+// El iPhone calla la web cuando está en silencio, salvo que la página avise que reproduce audio. Los más viejos lo entienden si hay un audio mudo sonando.
+let despierto = false, mudito = null; const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+function parlante(si) {
+  despierto = si; try { if (navigator.audioSession) { navigator.audioSession.type = si ? 'playback' : 'auto'; return; } } catch { } if (!IOS) return;
+  if (!mudito) { if (!si) return; const n = 4000, b = new DataView(new ArrayBuffer(44 + n)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128); mudito = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); mudito.loop = true; mudito.setAttribute('playsinline', ''); }
+  si ? mudito.play().catch(() => { }) : mudito.pause();
+}
+/** Si el teléfono dejó el sonido dormido, cualquier toque lo despierta. */
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (!despierto || !ac || ac.state === 'running') return; ac.resume().catch(() => { }); if (mudito?.paused) mudito.play().catch(() => { }); }, { capture: true, passive: true });
 export function prender() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  parlante(true); if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
   const cp = ac.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; cp.connect(ac.destination); canal.general = ac.createGain(); canal.general.connect(cp);
   for (const k in VOL) { canal[k] = ac.createGain(); canal[k].connect(canal.general); }
@@ -25,7 +34,7 @@ export function prender() {
 export function volumenes() { if (!ac) return; const t = ac.currentTime; canal.general.gain.setTargetAtTime(mudo ? 0 : A.vGeneral, t, .03); for (const k in VOL) canal[k].gain.setTargetAtTime(A[VOL[k]], t, .03); }
 alCambiar(k => { if (k === '*' || /^v[A-Z]|emisora/.test(k)) volumenes(); if (k === 'hablar' && !A.hablar) callar(); });
 export const silenciar = v => { mudo = v; volumenes(); if (v) callar(); }, estaMudo = () => mudo;
-export const dormir = v => { if (v) { bocina(false); callar(); } if (ac) v ? ac.suspend() : ac.resume(); };
+export const dormir = v => { if (v) { bocina(false); callar(); } if (!ac) return; parlante(!v); v ? ac.suspend() : ac.resume().catch(() => { }); };
 
 const sale = (c, pan) => { if (c === 'fiesta') return esc.fiesta.g; if (!pan || !ac.createStereoPanner) return canal[c]; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(canal[c]); return p; };
 function nota(f, t, d, v, { tipo = 'triangle', f2, a = .008, c = 'efectos', pan, corte } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0008, t + d); let s = o; if (corte) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = corte; o.connect(q); s = q; } s.connect(g); g.connect(c === 'radio' ? canal.parlante : sale(c, pan)); o.start(t); o.stop(t + d + .02); }
