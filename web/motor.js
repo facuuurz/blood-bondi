@@ -50,9 +50,11 @@ async function capas(urls, lado, srgb, avance, mascaras) {
 }
 
 const GLSL_LUZ = `
-uniform sampler2D uLuz; uniform vec4 uLuzR; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; uniform float uMojado,uLluvia; varying vec3 vWP;
-float cieloVisible(vec3 n){ vec4 L=texture2D(uLuz,(vWP.xz+n.xz*1.6-uLuzR.xy)/uLuzR.zw); return mix(L.r,1.,smoothstep(0.,max(L.g*96.,4.),vWP.y)); }
-float farol(vec3 n){ vec4 L=texture2D(uLuz,(vWP.xz+n.xz*1.2-uLuzR.xy)/uLuzR.zw); return L.b*exp(-max(vWP.y-5.,0.)*.42)*(.35+.65*clamp(n.y*.6+.55,0.,1.)); }
+uniform sampler2D uLuz,uLuz2; uniform vec4 uLuzR,uLuz2R; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; uniform float uMojado,uLluvia; varying vec3 vWP;
+// Adentro del mapa detallado manda su luz; afuera, la que se arma alrededor del colectivo.
+vec4 luzEn(vec2 p){ vec2 q=(p-uLuz2R.xy)/uLuz2R.zw; vec4 a=texture2D(uLuz,(p-uLuzR.xy)/uLuzR.zw); if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return a; vec4 b=texture2D(uLuz2,q); return mix(a,b,smoothstep(.02,.06,b.g)); }
+float cieloVisible(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.6); return mix(L.r,1.,smoothstep(0.,max(L.g*96.,4.),vWP.y)); }
+float farol(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.2); return L.b*exp(-max(vWP.y-5.,0.)*.42)*(.35+.65*clamp(n.y*.6+.55,0.,1.)); }
 vec2 hash2(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 `;
 
@@ -65,7 +67,7 @@ export class Motor {
     this.mapa = new T.Group(); this.esc.add(this.mapa); this.sombras = new Sombras(r);
     // Lo fijo se ubica una sola vez; lo que se mueve, una vez por cuadro aunque la escena se dibuje varias.
     this.esc.matrixWorldAutoUpdate = false; this.mapa.updateMatrixWorld = () => { };
-    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
+    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
     this.camR = new T.PerspectiveCamera(); this.pisos = []; this.final = { nitidez: .35, brillo: 1, grano: .5 };
     this.vestidos = []; this.rodales = []; this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
     this.rtEsp = new T.WebGLRenderTarget(1024, 232, { type: T.HalfFloatType, samples: 2 }); this.rtEsp.texture.wrapS = T.RepeatWrapping; this.rtEsp.texture.repeat.x = -1; this.rtEsp.texture.offset.x = 1; this.rtEsp.texture.wrapT = T.RepeatWrapping; this.rtEsp.texture.repeat.y = -1; this.rtEsp.texture.offset.y = 1;
@@ -336,8 +338,8 @@ export class Motor {
   armarGente() { this.gente = window.armarGente ? window.armarGente(this, T) : []; }
 
   /** Conjunto de objetos iguales repartidos por el mapa: solo dibuja los cercanos, con menos detalle a lo lejos. */
-  rodal(niveles, radios, items, { sombra = true } = {}) {
-    const max = Math.min(items.length, 900), R = { items, radios, cerca: [], niv: niveles.map((n, k) => {
+  rodal(niveles, radios, items, { sombra = true, mas = false } = {}) {
+    const max = mas ? 900 : Math.min(items.length, 900), R = { items, propios: items, radios, cerca: [], niv: niveles.map((n, k) => {
       const F = this.fundidos ??= new Map(); if (!F.has(n)) { const q = piezas(n), hojas = q.some(p => p.mt.alphaTest > 0); F.set(n, { hojas, l: fusionar(q, /^luz_(roja|amarilla|verde)$/), s: hojas ? null : cuerpoDeSombra(q) }); }
       const f = F.get(n), matriz = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); matriz.setUsage(T.DynamicDrawUsage);
       const l = f.l.map(p => { const m = new T.InstancedMesh(p.g, this.vestir(p.mt, { claves: 'gl' }), 1); m.instanceMatrix = matriz; m.castShadow = sombra && k < 2 && f.hojas; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.nombre = p.nombre; m.max = max; this.mapa.add(m); return m; });
@@ -367,7 +369,7 @@ export class Motor {
     const plano = (P, y, mat, cs = true) => { if (!P?.i?.length) return; const n = P.v.length / 2, p = new Float32Array(n * 3), nn = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = P.v[i * 2]; p[i * 3 + 1] = y; p[i * 3 + 2] = P.v[i * 2 + 1]; nn[i * 3 + 1] = 1; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setIndex(P.i.length && n > 65535 ? new T.Uint32BufferAttribute(P.i, 1) : new T.Uint16BufferAttribute(P.i, 1)); mat.side = T.DoubleSide; const m = new T.Mesh(g, mat); m.receiveShadow = true; this.mapa.add(m); this.pisos.push(m); return m; };
     this.pisos = []; this.ms ??= { calzada: this.matSuelo('asfalto', { rel: '1.2' }), empedrado: this.matSuelo('empedrado', { rel: '1.5' }), vereda: this.matSuelo('vereda', { rel: '1.1' }), pasto: this.matSuelo('pasto'), plazoleta: this.matSuelo('plazoleta'), cordon: this.matSuelo('cordon', { canto: true, mat: { side: T.DoubleSide } }), blanca: this.matSuelo('pintura', { mat: { color: 0xe8e6df, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }), amarilla: this.matSuelo('pintura', { mat: { color: 0xe0a81e, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -48 } }) };
     const m = this.ms; plano(d.calzada, 0, m.calzada); plano(d.empedrado, .004, m.empedrado); plano(d.vereda, .14, m.vereda); plano(d.pasto, .15, m.pasto); plano(d.plazoleta, .145, m.plazoleta); plano(d.agua, -.9, this.matAgua);
-    const [x0, y0, x1, y1] = d.meta.limites; plano({ v: [x0 - 900, y0 - 900, x1 + 900, y0 - 900, x1 + 900, y1 + 900, x0 - 900, y1 + 900], i: [0, 1, 2, 0, 2, 3] }, -.06, m.vereda);
+    const [x0, y0, x1, y1] = d.meta.limites; plano({ v: [x0 - 900, y0 - 900, x1 + 900, y0 - 900, x1 + 900, y1 + 900, x0 - 900, y1 + 900], i: [0, 1, 2, 0, 2, 3] }, -.06, this.ms.base ??= this.matSuelo('vereda', { rel: '1.1', mat: { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 24 } }));
     // Cordones: canto vertical y tapa de granito.
     { const p = [], n = []; for (const c of d.cordones) for (let i = 0; i + 3 < c.length; i += 2) { const ax = c[i], az = c[i + 1], bx = c[i + 2], bz = c[i + 3], l = Math.hypot(bx - ax, bz - az); if (l < .01) continue; const ox = (bz - az) / l, oz = -(bx - ax) / l, w = .17; const f = (a, b, c2, d2, nx, ny, nz) => { p.push(...a, ...b, ...c2, ...a, ...c2, ...d2); for (let k = 0; k < 6; k++) n.push(nx, ny, nz); };
         f([ax, -.02, az], [bx, -.02, bz], [bx, .15, bz], [ax, .15, az], -ox, 0, -oz); f([ax, .15, az], [bx, .15, bz], [bx + ox * w, .15, bz + oz * w], [ax + ox * w, .15, az + oz * w], 0, 1, 0); }
@@ -381,7 +383,9 @@ export class Motor {
 
   /** Ubica lo que no se mueve. Hay que llamarla cada vez que se agrega algo al mapa. */
   /** Construye los edificios de un sector. */
-  alzar(q) { const s = q.s, v = this.levantar(s[0], s[1]); if (!v.n) { q.vacio = true; return; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; q.o = o; this.mapa.add(o); if (this.q.deAUno) this.aliviar(o); }
+  /** Malla de edificios con los vértices que arma Blood. */
+  edificio(v) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; return o; }
+  alzar(q) { const s = q.s, v = this.levantar(s[0], s[1]); if (!v.n) { q.vacio = true; return; } const o = this.edificio(v), g = o.geometry; g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); q.o = o; this.mapa.add(o); if (this.q.deAUno) this.aliviar(o); }
   /** Muestra los sectores cercanos. `todo` los levanta juntos, para el arranque o un salto de cámara. */
   cuadras(px, pz, todo) { const r = this.q.ver + 90, pide = this.q.deAUno; let mejor = null, dm = 1e9; for (const q of this.sect ?? []) { const d = Math.hypot(q.cx - px, q.cz - pz); if (!q.o && pide && !q.vacio && d < r + 60) { if (todo) this.alzar(q); else if (d < dm) { dm = d; mejor = q; } } if (!q.o) continue; if (pide && d > r + 260) { this.mapa.remove(q.o); q.o.geometry.dispose(); q.o = null; } else q.o.visible = d < r; } if (mejor) this.alzar(mejor); }
   fijar() { T.Group.prototype.updateMatrixWorld.call(this.mapa, true); }
@@ -428,10 +432,10 @@ export class Motor {
     const mat = (x, y, z, a, s = 1, sy = s) => new M4().compose(new V3(x, y, z), new Q().setFromAxisAngle(ARR, -a), new V3(s, sy, s));
     const az = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
     const esp = ['jacaranda', 'platano', 'tipa', 'palmera'], porE = [[], [], [], []]; for (let i = 0; i < d.arboles.length; i += 4) { const e = Math.min(3, d.arboles[i + 2] | 0), s = Math.max(.7, Math.min(1.25, d.arboles[i + 3] > 2.2 ? d.arboles[i + 3] / 9 : d.arboles[i + 3] || 1)) * (.9 + .2 * az(i, 1)); porE[e].push({ x: d.arboles[i], z: d.arboles[i + 1], m: mat(d.arboles[i], .1, d.arboles[i + 1], az(i, 2) * 6.28, s, s * (.92 + .16 * az(i, 3))) }); }
-    porE.forEach((l, e) => { if (l.length && A[esp[e] + '_0']) this.rodal([0, 1, 2].map(k => A[`${esp[e]}_${k}`]).filter(Boolean), this.q.ver > 600 ? [38, 120, 520] : [22, 70, 300], l); });
+    this.mas = { arb: [] }; porE.forEach((l, e) => { if ((l.length || e < 3) && A[esp[e] + '_0']) this.mas.arb[e] = this.rodal([0, 1, 2].map(k => A[`${esp[e]}_${k}`]).filter(Boolean), this.q.ver > 600 ? [38, 120, 520] : [22, 70, 300], l, { mas: e < 3 }); });
     const suel = (nombre, l, r, o) => { if (O[nombre] && l.length) return this.rodal([O[nombre]], [r], l, o); };
     const fa = [[], []]; for (let i = 0; i < d.faroles.length; i += 4) fa[d.faroles[i + 3] === 2 ? 1 : 0].push({ x: d.faroles[i], z: d.faroles[i + 1], m: mat(d.faroles[i], .1, d.faroles[i + 1], d.faroles[i + 2]) });
-    this.clima.faroles(d.faroles); suel('farol_avenida', fa[0], 330); suel('farol_clasico', fa[1], 260);
+    this.clima.faroles(d.faroles); this.mas.far = O.farol_avenida && this.rodal([O.farol_avenida], [330], fa[0], { mas: true }); this.farP = d.faroles; suel('farol_clasico', fa[1], 260);
     this.semR = suel('semaforo', d.semaforos.map((s, i) => ({ i, x: s.x, z: s.y, m: mat(s.x, .1, s.y, s.ang + Math.PI) })), 300); this.brillos(d);
     this.semR?.niv[0].forEach(m => { const k = /luz_roja/.test(m.nombre) ? 0 : /luz_amarilla/.test(m.nombre) ? 1 : /luz_verde/.test(m.nombre) ? 2 : -1; m.luz = k; if (k >= 0) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.max * 3), 3); m.material = new T.MeshBasicMaterial({ toneMapped: true }); } });
     this.modelos = O;
@@ -447,7 +451,13 @@ export class Motor {
     const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; const mt = this.vestir(new T.MeshStandardMaterial({ map: tx, roughness: .5, side: T.DoubleSide }), { claves: 'nombres' });
     const p = [], u = [], nn = []; for (const c of l) { const i = nombres.indexOf(c.t); if (i < 0) continue; const U = i % 4 / 4, V = 1 - (i >> 2) / 64, w = .62, h = .078, y = 2.75 + ((c.x * 7 | 0) & 1) * .22, dx = Math.cos(c.ang), dz = Math.sin(c.ang); for (const s of [1, -1]) { const ox = -dz * .012 * s, oz = dx * .012 * s, a = [c.x - dx * w * s + ox, y + h, c.y - dz * w * s + oz], b = [c.x + dx * w * s + ox, y + h, c.y + dz * w * s + oz], e = [b[0], y - h, b[2]], f = [a[0], y - h, a[2]]; p.push(...a, ...e, ...b, ...a, ...f, ...e); const e0 = [U, V], e1 = [U + .25, V], e2 = [U + .25, V - 1 / 64], e3 = [U, V - 1 / 64]; u.push(...e0, ...e2, ...e1, ...e0, ...e3, ...e2); for (let k = 0; k < 6; k++) nn.push(-dz * s, 0, dx * s); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); this.mapa.add(new T.Mesh(g, mt));
-    this.rodal([n], [150], l.map(c => ({ x: c.x, z: c.y, m: mat(c.x, .1, c.y, c.ang) })));
+    this.mas.car = this.rodal([n], [150], l.map(c => ({ x: c.x, z: c.y, m: mat(c.x, .1, c.y, c.ang) })), { mas: true });
+  }
+  /** Suma a los árboles, faroles y carteles del mapa los de la ciudad de afuera que están cerca. */
+  sumarCosas(l) {
+    const M = this.mas; if (!M) return; const az = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }, mat = (x, z, a, s = 1, sy = s) => new M4().compose(new V3(x, .1, z), new Q().setFromAxisAngle(ARR, -a), new V3(s, sy, s)), E = [[], [], []], F = [], C = [];
+    for (const c of l) { c.arb ??= (() => { const o = [[], [], []], a = c.arboles; for (let i = 0; i < a.length; i += 4) { const k = a[i] * 3.1 + a[i + 1], s = a[i + 3]; o[a[i + 2]].push({ x: a[i], z: a[i + 1], m: mat(a[i], a[i + 1], az(k, 2) * 6.28, s * (.9 + .2 * az(k, 1)), s * (.88 + .24 * az(k, 3))) }); } return o; })(); c.far ??= Array.from({ length: c.faroles.length / 4 }, (_, i) => ({ x: c.faroles[i * 4], z: c.faroles[i * 4 + 1], m: mat(c.faroles[i * 4], c.faroles[i * 4 + 1], c.faroles[i * 4 + 2]) })); c.car ??= Array.from({ length: c.carteles.length / 3 }, (_, i) => ({ x: c.carteles[i * 3], z: c.carteles[i * 3 + 1], m: mat(c.carteles[i * 3], c.carteles[i * 3 + 1], c.carteles[i * 3 + 2]) })); c.arb.forEach((q, e) => E[e].push(...q)); F.push(...c.far); C.push(...c.car); }
+    const pone = (R, q) => { if (R) R.items = q.length ? R.propios.concat(q) : R.propios; }; E.forEach((q, e) => pone(M.arb[e], q)); pone(M.far, F); pone(M.car, C); this.clima.faroles(l.length ? [this.farP, ...l.map(c => c.faroles)].flat() : this.farP); this.repartido = null;
   }
 
   /** Refugios de las paradas del recorrido elegido. */
@@ -494,7 +504,7 @@ export class Motor {
     if (e.lamp && this.semR) { const R = this.semR, c = this.colSem ??= [new T.Color(9, .12, .06), new T.Color(8, 3.6, .1), new T.Color(.1, 8, 1.9)], of = this.colOf ??= new T.Color(.02, .02, .02); this.prender(e.lamp); for (const m of R.niv[0]) { if (m.luz < 0) continue; for (let i = 0; i < R.cerca.length && i < m.max; i++) { const s = e.lamp[R.items[R.cerca[i]].i]; m.setColorAt(i, (m.luz === 0 ? s === 0 : m.luz === 1 ? s === 1 : s === 2) ? c[m.luz] : of); } m.instanceColor.needsUpdate = true; } }
     // Un grupo por cuadro: así el trabajo se reparte y no hay un tirón cada tanto.
     if (e.salto || this.repartido !== this.rodales) { for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z); this.repartido = this.rodales; } else if (this.rodales.length) this.repartir(this.rodales[this.cuadros % this.rodales.length], cam.position.x, cam.position.z);
-    this.cuadras(cam.position.x, cam.position.z, e.salto);
+    this.cuadras(cam.position.x, cam.position.z, e.salto); this.ciudad?.cuadro(cam.position.x, cam.position.z, e.salto);
     if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); const chico = []; for (const R of this.rodales) for (const l of R.niv) if (l.sombra) for (const m of l) if (m.visible) { m.visible = false; chico.push(m); } const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; for (const m of chico) m.visible = true; }
     this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.

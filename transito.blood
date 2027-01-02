@@ -95,6 +95,42 @@ fn enter(mut g: G, i: u32, from: f32) {
     g.cars[i] = c
 }
 
+/// Afuera del mapa detallado no hay lugares marcados: estaciona contra el cordón derecho de las calles comunes.
+fn roadside(mut g: G) {
+    if g.neare == 0 { return }
+    let id = g.ne[pick(mut g, g.neare)]
+    if id < g.count[N_CITY] { return }
+    let e = g.edges[id]
+    if e.m == 0 || e.w < 6.4 || e.w > 9.0 || e.len < 45.0 { return }
+    let many = ((e.len - 30.0) / 5.6).to_u32()
+    let k = pick(mut g, many)
+    // Siempre los mismos lugares vacíos: garages y esquinas.
+    if hash(id.to_i32(), k.to_i32(), 6) % 100 > 66 { return }
+    let p = along_curve(g.epts, e.p0, e.pn, 16.0 + k.to_f32() * 5.6)
+    let o = e.w * 0.5 - 1.05
+    let x = p.x - sin(p.z) * o
+    let y = p.y + cos(p.z) * o
+    if hypot(x - g.bx, y - g.by) > 200.0 || (g.clock >= 0.0 && seen(g, x, y, 165.0)) || !clear_spot(g, x, y, 5.2) { return }
+    for i in 0..CARS {
+        if g.cars[i].st != GONE { continue }
+        let c = blank()
+        c.st = PARKED
+        c.kind = match hash(id.to_i32(), k.to_i32(), 9) % 12 {
+            0 | 1 | 2 | 3 | 4 => 2,
+            5 | 6 | 7 => 1,
+            8 | 9 => 4,
+            10 => 3,
+            _ => 5,
+        }
+        c.x = x
+        c.y = y
+        c.a = p.z
+        c.col = carcol(hash(id.to_i32(), k.to_i32(), 2))
+        g.cars[i] = c
+        return
+    }
+}
+
 /// Activa los autos estacionados que quedan cerca.
 fn park(mut g: G) {
     let busy: u32 = 0
@@ -102,6 +138,7 @@ fn park(mut g: G) {
         if g.cars[i].st == PARKED { busy += 1 }
     }
     if busy >= 78 { return }
+    if g.count[N_CITY] > 0 { for t in 0..3u32 { roadside(mut g) } }
     for tries in 0..6u32 {
         if g.nears == 0 { return }
         let id = g.ns[pick(mut g, g.nears)]

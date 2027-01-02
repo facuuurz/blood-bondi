@@ -45,9 +45,33 @@ fn track(mut g: G) -> f32 {
             at = p.s + (q.s - p.s) * t
         }
     }
-    g.along = at
     let p = trail(g, at)
-    hypot(p.x - g.bx, p.y - g.by)
+    let off = hypot(p.x - g.bx, p.y - g.by)
+    if off > 40.0 {
+        // Se fue lejos: si volvió a tocar el recorrido en otro lado, sigue desde ahí.
+        let near: f32 = 12.0
+        let found = at
+        for k in 0..(n - 1) {
+            let p = g.route[k]
+            let q = g.route[k + 1]
+            let dx = q.x - p.x
+            let dy = q.y - p.y
+            let l = max(dx * dx + dy * dy, 0.0001)
+            let t = clamp(((g.bx - p.x) * dx + (g.by - p.y) * dy) / l, 0.0, 1.0)
+            let d = hypot(g.bx - p.x - dx * t, g.by - p.y - dy * t)
+            if d < near && (dx * g.ca + dy * g.sa) > 0.0 {
+                near = d
+                found = p.s + (q.s - p.s) * t
+            }
+        }
+        if near < 12.0 {
+            at = found
+            off = near
+            while g.passed < g.count[N_CROSS] && g.crosses[g.passed].s < at { g.passed += 1 }
+        }
+    }
+    g.along = at
+    off
 }
 
 /// Semáforo del nodo `n` para el grupo `grp`: 2 verde, 1 amarillo, 0 rojo.
@@ -150,7 +174,7 @@ fn kerb(g: G, x: f32, y: f32) -> f32 {
     let best: f32 = 9.0
     let sgn: f32 = -1.0
     let c = cell(g, x, y)
-    if c == 999999 { return -9.0 }
+    if c == 999999 { return city_kerb(g, x, y).z }
     for q in g.cell0[c]..g.cell0[c + 1] {
         let it = g.items[q]
         if it & POST != 0 { continue }
@@ -169,5 +193,59 @@ fn kerb(g: G, x: f32, y: f32) -> f32 {
             sgn = if px * dy - py * dx > 0.0 { 1.0 } else { -1.0 }
         }
     }
+    if best >= 9.0 { return city_kerb(g, x, y).z }
     best * sgn
+}
+
+/// Lo mismo para la ciudad de afuera. En z va la distancia con signo y en (x, y) la dirección hacia la calle.
+fn city_kerb(g: G, x: f32, y: f32) -> V3 {
+    let r = V3 { x: 0.0, y: 0.0, z: -9.0 }
+    if g.count[N_CSEG] == 0 { return r }
+    let i = floor((x - g.dims[10]) / g.dims[12])
+    let j = floor((y - g.dims[11]) / g.dims[12])
+    if i < 0.0 || j < 0.0 || i >= g.dims[13] || j >= g.dims[14] { return r }
+    let c = (j * g.dims[13] + i).to_u32()
+    let best: f32 = 9.0
+    for q in g.ccell[c]..g.ccell[c + 1] {
+        let w = g.cseg[g.citems[q]]
+        let dx = w.x2 - w.x1
+        let dy = w.y2 - w.y1
+        let l = max(dx * dx + dy * dy, 0.0001)
+        let t = clamp(((x - w.x1) * dx + (y - w.y1) * dy) / l, 0.0, 1.0)
+        let px = x - w.x1 - dx * t
+        let py = y - w.y1 - dy * t
+        let d = hypot(px, py)
+        // En una esquina dos lados quedan a la misma distancia: gana el que está más de frente.
+        let side = px * dy - py * dx
+        let n = d - abs(side) / sqrt(l) * 0.001
+        if n < best {
+            best = n
+            let s: f32 = if side > 0.0 { 1.0 } else { -1.0 }
+            r.z = d * s
+            r.x = -dy / sqrt(l)
+            r.y = dx / sqrt(l)
+        }
+    }
+    r
+}
+
+/// Metros hasta el eje de la calle más cercana, descontando medio ancho. En (x, y) va la dirección hacia ella.
+fn nearest_street(g: G, x: f32, y: f32) -> V3 {
+    let r = V3 { x: 0.0, y: 0.0, z: 1000.0 }
+    for i in 0..g.neare {
+        let e = g.edges[g.ne[i]]
+        for k in e.p0..(e.p0 + e.pn - 1) {
+            let p = g.epts[k]
+            let q = g.epts[k + 1]
+            let dx = q.x - p.x
+            let dy = q.y - p.y
+            let l = max(dx * dx + dy * dy, 0.0001)
+            let t = clamp(((x - p.x) * dx + (y - p.y) * dy) / l, 0.0, 1.0)
+            let ox = p.x + dx * t - x
+            let oy = p.y + dy * t - y
+            let d = max(hypot(ox, oy), 0.001)
+            if d - e.w * 0.5 < r.z { r = V3 { x: ox / d, y: oy / d, z: d - e.w * 0.5 } }
+        }
+    }
+    r
 }

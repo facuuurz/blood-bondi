@@ -3,6 +3,7 @@ import { A } from './ajustes.js';
 import { NUEVAS } from './frases.js';
 import { GRABADAS } from './grabadas.js';
 const ES = {
+  casa: 'Viaje a tu casa', casaD: 'Escribí cualquier dirección de la Ciudad. Se busca en tu aparato y no se guarda.', casaCalle: 'Calle', casaAltura: 'Altura', casaIr: 'Llevame', casaBusca: 'Buscando el camino…', casaNo: 'No encuentro esa calle en la Ciudad.', casaSin: 'No se pudo bajar el callejero. Probá de nuevo con conexión.', casaCamino: 'No hay cómo llegar en bondi hasta ahí.', fueraT: 'Te fuiste del recorrido', fueraS: 'Volver al recorrido', fuera1: '¿A dónde vamos, jefe?', limite: 'Hasta acá llega la 1010. Del otro lado es Provincia.',
   lema: 'Llevá al pasaje de punta a punta. Contamos las puteadas.', lemaF: 'Llevá al pasaje de punta a punta. Contamos los retos.',
   cargando: 'Calentando el motor. Son unos 27 MB la primera vez.', barrio: 'Cargando el barrio…', reintentar: 'Probar de nuevo', noGl: 'Este navegador no tiene WebGL 2. Probá con otro.', noCarga: 'No se pudo cargar el juego. Revisá la conexión.', perdio: 'La placa de video dejó de responder. Hay que volver a cargar.',
   modo: 'Modo', hora: 'Hora', clima: 'Clima', recorrido: 'Recorrido', pico: 'Hora pico', paseo: 'Paseo', delRamal: 'La del ramal', dia: 'Día', tarde: 'Atardecer', noche: 'Noche', despejado: 'Despejado', lluvia: 'Lluvia', niebla: 'Niebla',
@@ -34,6 +35,7 @@ const ES = {
   r0: '', r1: '', r2: '', r3: '', sugBaja: 'Va lento. Probá una calidad más baja en Ajustes.', medidor: 'Mostrar el rendimiento', peor: 'mínimo', dibujos: 'dibujos', sinPlaca: 'Tu navegador no está usando la placa de video y el juego va a andar trabado. Activá la aceleración por hardware en la configuración del navegador y reinicialo.',
 };
 const EN = {
+  casa: 'Drive home', casaD: 'Type any address in Buenos Aires City. It is looked up on your device and never saved.', casaCalle: 'Street', casaAltura: 'Number', casaIr: 'Take me there', casaBusca: 'Finding the way…', casaNo: 'That street is not in the City.', casaSin: 'The street map did not download. Try again online.', casaCamino: 'A bus cannot get there.', fueraT: 'You left the route', fueraS: 'Back to the route', fuera1: 'Where are we going, boss?', limite: 'Line 1010 ends here. Across the road is the Province.',
   lema: 'Get your passengers across town. We count the insults.', lemaF: 'Get your passengers across town. We count the complaints.',
   cargando: 'Warming up the engine. About 27 MB the first time.', barrio: 'Loading the neighborhood…', reintentar: 'Try again', noGl: 'This browser has no WebGL 2. Try another one.', noCarga: 'The game could not load. Check your connection.', perdio: 'The graphics card stopped responding. The game needs to reload.',
   modo: 'Mode', hora: 'Time', clima: 'Weather', recorrido: 'Route', pico: 'Rush hour', paseo: 'Free ride', delRamal: 'Route default', dia: 'Day', tarde: 'Sunset', noche: 'Night', despejado: 'Clear', lluvia: 'Rain', niebla: 'Fog',
@@ -69,7 +71,7 @@ export const t = (k, v) => { let s = (A.idioma === 'en' ? EN : ES)[k] ?? ES[k] ?
 export const queja = n => t((A.lenguaje === 'familiar' ? 'reto' : 'puteada') + (n === 1 ? '' : 's'));
 export const num = n => Math.round(n).toLocaleString(A.idioma === 'en' ? 'en-US' : 'es-AR');
 /** Traduce todo lo que tenga data-t (texto) o data-ta (etiqueta). */
-export function traducir(d = document) { document.documentElement.lang = A.idioma === 'en' ? 'en' : 'es-AR'; d.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); d.querySelectorAll('[data-ta]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.ta)); e.title = t(e.dataset.ta); }); }
+export function traducir(d = document) { document.documentElement.lang = A.idioma === 'en' ? 'en' : 'es-AR'; d.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); d.querySelectorAll('[data-ta]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.ta)); e.title = t(e.dataset.ta); }); d.querySelectorAll('[data-tp]').forEach(e => { e.placeholder = t(e.dataset.tp); e.setAttribute('aria-label', t(e.dataset.tp)); }); }
 
 // Qué significa cada tipo: 0 sacudón, 1 choque, 2 susto en la vereda, 3 pide parada, 4 agradece, 5 sube, 6 parada mal hecha, 7 charla, 8 rojo, 9 tarde, 10 bocinazo, 11 perdido.
 const BASE = {

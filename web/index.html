@@ -51,6 +51,7 @@
   <div id="velo"><div><b id="vel">0</b><i>km/h</i></div><div><b id="pts">0</b><i data-t="puntos"></i></div><div id="cRacha"><b id="mult">×1</b><i><span data-t="racha"></span> <span id="nRacha">0</span></i></div></div>
   <div id="globos" aria-hidden="true"></div>
   <div id="centro"><div id="aviso"></div><div id="evento" aria-hidden="true"></div></div>
+  <div id="fuera" hidden><svg id="fuFlecha" class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg><div><b data-t="fueraT"></b><span><i id="fuC"></i> <i id="fuD"></i></span></div><button class="bot" id="fuVolver" data-t="fueraS"></button></div>
   <div id="colado" role="group" hidden><p data-t="coladoT"></p><div class="barra"><i id="cBarra"></i></div><div><button class="bot" id="cSi"><span data-t="dejar"></span> <kbd>E</kbd></button><button class="bot rojo" id="cNo"><span data-t="bajar"></span> <kbd>Q</kbd></button></div></div>
   <div id="tactil">
     <div id="volante"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="aro"><circle cx="50" cy="50" r="41" fill="none" stroke="#17141c" stroke-width="13"/><circle cx="50" cy="50" r="41" fill="none" stroke="#fff6" stroke-width="2"/><path d="M50 50V88M50 50L17 31M50 50L83 31" stroke="#c9ced6" stroke-width="7"/><circle cx="50" cy="50" r="12" fill="#cf2233" stroke="#f4c431" stroke-width="3"/></g></svg></div>
@@ -66,6 +67,7 @@
   <div id="carga"><div id="cargaT" role="status"></div><div id="riel"><i id="barra"></i></div><button class="bot rojo" id="reintentar" data-t="reintentar" hidden></button></div>
   <div id="menu" hidden>
     <div id="ramales"></div>
+    <form id="casa" autocomplete="off"><label for="casaC"><b data-t="casa"></b><span data-t="casaD"></span></label><div><input id="casaC" list="casaL" maxlength="60" enterkeyhint="next" data-tp="casaCalle"><datalist id="casaL"></datalist><input id="casaN" inputmode="numeric" maxlength="5" enterkeyhint="go" data-tp="casaAltura"><button class="bot rojo" id="casaV" data-t="casaIr"></button></div><small id="casaM" role="status"></small></form>
     <div id="acciones">
       <button class="bot oro" id="bDes"></button><button class="bot" id="bTal" data-t="taller"></button><button class="bot" id="bLog" data-t="logros"></button><button class="bot" id="bAju" data-t="ajustes"></button><button class="bot" id="bIns" data-t="instalar" hidden></button>
     </div>
