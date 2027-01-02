@@ -295,6 +295,8 @@ pub struct G {
     // Colectivos de la 1010 que faltan aparecer en fila.
     conv: u32
     convt: f32
+    // Segundos que faltan para volver a pisar un charco.
+    puddle: f32
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.

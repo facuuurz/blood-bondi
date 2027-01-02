@@ -8,7 +8,7 @@ export class Vidrieras {
   /** `l` son grupos de frentes: x, y, dirección a la calle, ancho y rubro. */
   cuadro(px, pz, l) {
     if (!(this.mot.noche > .3) && !(this.mot.u.uNoche.value > .1)) return; if (this.en && Math.hypot(px - this.en[0], pz - this.en[1]) < 40 && this.cu === this.mot.luzCambio) return; this.en = [px, pz]; this.cu = this.mot.luzCambio; const x = this.c.getContext('2d', { willReadFrequently: true }), k = this.n / LADO, x0 = px - LADO / 2, z0 = pz - LADO / 2; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, this.n, this.n); x.globalCompositeOperation = 'lighter';
-    for (const f of l) for (let i = 0; i < f.length; i += 6) { const X = f[i], Z = f[i + 1]; if (Math.abs(X - px) > LADO / 2 + 8 || Math.abs(Z - pz) > LADO / 2 + 8) continue; const nx = f[i + 2], nz = f[i + 3], w = f[i + 4] * 1.5, tx = nz, tz = -nx; x.setTransform(tx * w / 64 * k, tz * w / 64 * k, nx * 13 / 64 * k, nz * 13 / 64 * k, (X - x0 - tx * w / 2 - nx * .2) * k, (Z - z0 - tz * w / 2 - nz * .2) * k); x.drawImage(this.s[f[i + 5] % COL.length], 0, 0); }
+    for (const f of l) for (let i = 0; i < f.length; i += 6) { const X = f[i], Z = f[i + 1]; if (Math.abs(X - px) > LADO / 2 + 8 || Math.abs(Z - pz) > LADO / 2 + 8) continue; const nx = f[i + 2], nz = f[i + 3], w = f[i + 4] * 1.5, tx = nz, tz = -nx; x.setTransform(tx * w / 64 * k, tz * w / 64 * k, nx * 13 / 64 * k, nz * 13 / 64 * k, (X - x0 - tx * w / 2 - nx * .2) * k, (Z - z0 - tz * w / 2 - nz * .2) * k); x.drawImage(this.s[f[i + 5] % 100 % COL.length], 0, 0); }
     this.t.needsUpdate = true; this.mot.u.uLuz3R.value.set(x0, z0, LADO, LADO);
   }
 }

@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 08:44
-**Tarea en curso:** LU-04 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 09:21
+**Tarea en curso:** LU-05 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -23,7 +23,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-01 Día y atardecer | cerrada | f724482 |
 | LU-02 Noche | cerrada | f9493ee |
 | LU-03 Reflejos | cerrada | ver historial |
-| LU-04 Lluvia | abierta | |
+| LU-04 Lluvia | cerrada | ver historial |
 | LU-05 Cielo y aire | abierta | |
 | LU-06 Color y nitidez | abierta | |
 | CI-01 a CI-07 Ciudad | abiertas | |
@@ -189,3 +189,15 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 - Error encontrado en el camino: esconder el colectivo cambiaba la cantidad de luces y obligaba a rearmar todos los materiales en cada cuadro (4,6 → 9,9 ms). Corregido.
 - Costo en alta: abasto 407 → 503 órdenes; Corrientes con lluvia 818 → 905. Procesador: +1,3 ms de día y +0,5 de noche. En baja y media no se agregan órdenes; el procesador no se volvió a medir.
 - Se apaga con el ajuste "Reflejos". Recursos: propio.
+
+## LU-04
+
+- Parabrisas: gotas de tres tamaños, cada una muestra la calle al revés como una lente. Corren para abajo con el colectivo quieto, y para arriba y para atrás andando. Por donde pasa la escobilla queda limpio.
+- Carrocerías, postes y gente mojados: más oscuros y brillantes donde les cae agua. El colectivo lleva gotas y chorritos que viajan con él. Moja rápido y seca despacio.
+- `web/lluvia.js`: mapa de lo que está a cubierto. No llueve bajo toldos, refugios ni adentro de los edificios; la vereda queda más seca ahí y gotea el borde. Falta contemplar balcones y puentes.
+- Agua que corre contra el cordón hasta una boca de tormenta cada 46 metros (menos en baja).
+- Rocío detrás de las ruedas de los otros autos. Lluvia iluminada por faros y faroles, con fuerza que va y viene.
+- Lógica (`colectivo.blood`): pisar un charco contra el cordón a más de 21 km/h levanta una cortina y moja a los peatones cercanos, que putean. Prueba nueva en `logica.mjs`: 18 charcos en 150 s con lluvia y 0 en seco.
+- **Corrección a LU-01:** el rebote del sol usaba un canal con la altura promedio de la zona y no el contorno de los edificios, así que casi no actuaba en calles edificadas. Ahora hay un mapa de techos de verdad, armado con las mismas mallas (`techos` en `web/motor.js`).
+- Costo con lluvia, baja: 390 → 392 órdenes, 4,6 → 4,1 ms. Alta: 918 → 922 órdenes, 9,3 → 9,9 ms.
+- Pendiente para JU-06: el sonido del charco. Recursos: propio.

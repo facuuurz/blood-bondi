@@ -17,23 +17,28 @@ const esLed = (x, z) => { const v = Math.sin(x * .0071 + 1.7 * Math.sin(z * .004
 
 export class Clima {
   constructor(mot) {
-    this.mot = mot; const u = this.u = { uT: mot.u.uT, uCuanta: { value: 1 }, uOjo: { value: new T.Vector3() }, uBus: mot.u.uBus, uLuzG: { value: new T.Color(.7, .75, .8) }, uViento: { value: new T.Vector2(1.6, .5) } };
+    this.mot = mot; const u = this.u = { uT: mot.u.uT, uCuanta: { value: 1 }, uOjo: { value: new T.Vector3() }, uBus: mot.u.uBus, uLuzG: { value: new T.Color(.7, .75, .8) }, uViento: { value: new T.Vector2(1.6, .5) }, uTecho: mot.u.uTecho, uTechoR: mot.u.uTechoR, uLuz: mot.u.uLuz, uLuzR: mot.u.uLuzR, uNoche: mot.u.uNoche, uFarol: mot.u.uFarol, uAlt: mot.u.uAlt };
+    const TAPA = `uniform sampler2D uTecho,uLuz,uAlt; uniform vec4 uTechoR,uLuzR; uniform float uNoche; uniform vec3 uFarol; varying vec3 luz;
+      bool tapado(vec3 p){ vec2 q=(p.xz-uTechoR.xy)/uTechoR.zw, b=abs(q-.5); if(p.y<2.6&&max(b.x,b.y)<.5&&texture2D(uTecho,q).r>.5) return true; vec2 r=(p.xz-uLuzR.xy)/uLuzR.zw; return r.x>0.&&r.y>0.&&r.x<1.&&r.y<1.&&texture2D(uAlt,r).r*120.>p.y+1.; }
+      float farol(vec2 p){ vec2 r=(p-uLuzR.xy)/uLuzR.zw; return r.x>0.&&r.y>0.&&r.x<1.&&r.y<1.?texture2D(uLuz,r).b:.3; }`;
     const base = { uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide };
     // Lluvia: una caja de gotas que acompaña a la cámara. Adentro del colectivo no llueve.
     this.gotas = malla(cuadritos(9000), new T.ShaderMaterial({ ...base, vertexShader: `
-      attribute vec3 esq; uniform float uT,uCuanta; uniform vec3 uOjo; uniform vec4 uBus; uniform vec2 uViento; varying float a; varying vec2 q;
+      attribute vec3 esq; uniform float uT,uCuanta; uniform vec3 uOjo; uniform vec4 uBus; uniform vec2 uViento; varying float a; varying vec2 q; ${TAPA}
       void main(){ vec3 B=vec3(44.,18.,44.); float v=15.+position.x*5.; vec3 vel=vec3(uViento.x,-v,uViento.y);
         vec3 p=mod(position*B+vel*uT-uOjo,B)-B*.5+uOjo; vec3 d=normalize(vel), lado=normalize(cross(d,p-uOjo)); float l=length(p-uOjo);
         vec2 b=p.xz-uBus.xy; vec2 f=vec2(dot(b,uBus.zw),b.y*uBus.z-b.x*uBus.w); bool dentro=abs(f.x)<5.7&&abs(f.y)<1.4&&p.y<3.3;
-        a=(esq.z<uCuanta&&!dentro&&p.y>0.)?smoothstep(.6,2.5,l)*smoothstep(22.,9.,l):0.; q=esq.xy; p+=d*esq.y*(.42+position.z*.3)+lado*esq.x*(.0035+l*.0006); ${PROY} if(a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
-      fragmentShader: 'uniform vec3 uLuzG; varying float a; varying vec2 q; void main(){ gl_FragColor=vec4(uLuzG,a*(1.-abs(q.x))*sin(q.y*3.14)*.42); }' }), 9);
+        a=(esq.z<uCuanta&&!dentro&&p.y>0.&&!tapado(p))?smoothstep(.6,2.5,l)*smoothstep(22.,9.,l):0.;
+        // La lluvia se ve sobre todo donde le da una luz: los faros del colectivo y los de la calle.
+        float fo=f.x>5.8?smoothstep(1.,.35,abs(f.y)/(1.2+(f.x-5.8)*.28))*exp(-(f.x-5.8)*.10)*smoothstep(3.6,1.4,p.y):0.; luz=uNoche*(vec3(1.,.93,.78)*fo*2.2+uFarol*farol(p.xz)*.55*smoothstep(0.,7.,p.y)); q=esq.xy; p+=d*esq.y*(.42+position.z*.3)+lado*esq.x*(.0035+l*.0006); ${PROY} if(a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+      fragmentShader: 'uniform vec3 uLuzG; varying float a; varying vec2 q; varying vec3 luz; void main(){ gl_FragColor=vec4(uLuzG+luz,a*(1.-abs(q.x))*sin(q.y*3.14)*min(.34+dot(luz,vec3(.4)),.85)); }' }), 9);
     // Salpicaduras en el piso.
     this.salpica = malla(cuadritos(1400), new T.ShaderMaterial({ ...base, vertexShader: `
-      attribute vec3 esq; uniform float uT,uCuanta; uniform vec3 uOjo; uniform vec4 uBus; varying float a,t; varying vec2 q;
+      attribute vec3 esq; uniform float uT,uCuanta; uniform vec3 uOjo; uniform vec4 uBus; varying float a,t; varying vec2 q; ${TAPA}
       void main(){ float s=uT*2.6+position.x*9.; t=fract(s); float k=floor(s); vec2 r=fract(sin(vec2(k*12.99+position.x*78.2,k*39.3+position.y*41.7))*43758.5)*40.;
         vec2 c=mod(r-uOjo.xz,40.)-20.+uOjo.xz; vec3 p=vec3(c.x,.03,c.y); float l=length(p-uOjo); vec3 lado=normalize(vec3(-(p.z-uOjo.z),0.,p.x-uOjo.x));
-        vec2 b=c-uBus.xy; vec2 f=vec2(dot(b,uBus.zw),b.y*uBus.z-b.x*uBus.w); a=(esq.z<uCuanta&&!(abs(f.x)<5.6&&abs(f.y)<1.3))?smoothstep(20.,8.,l):0.; q=esq.xy; p+=lado*esq.x*(.03+t*.07)+vec3(0.,esq.y*(.05+.07*sin(t*3.14)),0.); ${PROY} }`,
-      fragmentShader: 'uniform vec3 uLuzG; varying float a,t; varying vec2 q; void main(){ float c=smoothstep(.22,.0,abs(q.y-(.15+q.x*q.x*.8))); gl_FragColor=vec4(uLuzG,a*c*(1.-t)*.5); }' }), 8);
+        vec2 b=c-uBus.xy; vec2 f=vec2(dot(b,uBus.zw),b.y*uBus.z-b.x*uBus.w); luz=uNoche*uFarol*farol(c)*.35; a=(esq.z<uCuanta&&!(abs(f.x)<5.6&&abs(f.y)<1.3)&&!tapado(p))?smoothstep(20.,8.,l):0.; q=esq.xy; p+=lado*esq.x*(.03+t*.07)+vec3(0.,esq.y*(.05+.07*sin(t*3.14)),0.); ${PROY} }`,
+      fragmentShader: 'uniform vec3 uLuzG; varying float a,t; varying vec2 q; varying vec3 luz; void main(){ float c=smoothstep(.22,.0,abs(q.y-(.15+q.x*q.x*.8))); gl_FragColor=vec4(uLuzG+luz,a*c*(1.-t)*.5); }' }), 8);
     // Haz de los faros: dos conos que se ven cuando hay aire cargado.
     const cono = new T.BufferGeometry(), v = [], n = [], k = 20; for (const z of [-.86, .86]) for (let i = 0; i < k; i++) { const p = j => { const a = j / k * Math.PI * 2; return [[5.5, .98, z], [20, .98 + Math.sin(a) * 2.1 - .7, z * 1.6 + Math.cos(a) * 3.1], [0, Math.sin(a), Math.cos(a)]]; }, A = p(i), B = p(i + 1); v.push(...A[0], ...A[1], ...B[1]); n.push(...A[2], ...A[2], ...B[2]); }
     cono.setAttribute('position', new T.Float32BufferAttribute(v, 3)); cono.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); caja(cono);
@@ -73,13 +78,15 @@ export class Clima {
 
   /** `a` es el ambiente que arma Motor.luces. */
   poner(a, cuanta = 1) {
-    this.a = a; const ll = a.lluvia > 0; this.gotas.visible = this.salpica.visible = ll; this.u.uCuanta.value = cuanta; this.u.uLuzG.value.set(...a.gota);
+    this.a = a; const ll = a.lluvia > 0; this.gotas.visible = this.salpica.visible = ll; this.cuanta = cuanta; this.u.uCuanta.value = cuanta; this.u.uLuzG.value.set(...a.gota);
     this.haz.visible = a.noche > .2; this.haz.material.uniforms.k.value = a.noche * (.018 + a.cargado * .16);
     if (this.matHalo) { this.matHalo.uniforms.k.value = a.noche * (.38 + a.cargado * .6); this.matHalo.uniforms.r.value = 2.0 + a.cargado * 2.6; } if (this.halos) this.halos.visible = a.noche > .2;
   }
   borrarHuellas() { this.H.alfa.fill(0); this.H.antes = [null, null]; this.huellas.visible = false; const g = this.huellas.geometry; g.attributes.alfa.needsUpdate = true; }
 
   cuadro(h, alto) {
+    // Ni llovizna pareja ni diluvio eterno: la fuerza va y viene.
+    const t = this.mot.reloj, U = this.mot.u.uLluvia.value; this.fuerza = .55 + .45 * Math.sin(t * .071 + 1.2) * Math.cos(t * .043); this.u.uCuanta.value = (this.cuanta ?? 1) * U * (.3 + .7 * this.fuerza); this.gotas.visible = this.salpica.visible = U > .02; this.u.uViento.value.set(1.2 + 1.6 * this.fuerza, .4 + .5 * Math.sin(t * .11));
     this.palomas(h, this.mot.reloj); this.u.uOjo.value.copy(this.mot.cam.position); if (this.matHalo) this.matHalo.uniforms.alto.value = alto;
     const H = this.H, c = Math.cos(h[34]), s = Math.sin(h[34]); if (h[111] > 0 && this.a) {
       [-1, 1].forEach((m, j) => { const x = h[31] - c * 3.2 - s * m, z = h[32] - s * 3.2 + c * m, A = H.antes[j]; if (A && Math.hypot(x - A[0], z - A[1]) < .25) return; if (A && Math.hypot(x - A[0], z - A[1]) < 2.5) { const i = H.i++ % H.max, w = .14, a = this.a.lluvia ? .22 : .5; H.pos.set([A[0] + A[3] * w, .021, A[1] - A[2] * w, A[0] - A[3] * w, .021, A[1] + A[2] * w, x + s * w, .021, z - c * w, x - s * w, .021, z + c * w], i * 12); H.alfa.fill(a, i * 4, i * 4 + 4); const g = this.huellas.geometry; g.attributes.position.needsUpdate = g.attributes.alfa.needsUpdate = true; this.huellas.visible = true; } H.antes[j] = [x, z, c, s]; });

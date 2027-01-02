@@ -380,6 +380,37 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
         let up = 0.8 + rand(mut g) * 0.9
         puff(mut g, px, py, 0.25, g.vx * 0.35 - g.sa * w, g.vy * 0.35 + g.ca * w, up, 0.30, 0.7, 0x9aa3ab)
     }
+    // Charco contra el cordón: levanta una cortina y moja al que está cerca. Cada tramo de nueve metros tiene charco o no.
+    g.puddle = max(g.puddle - DT, 0.0)
+    if g.wet > 0.6 && v > 6.0 && g.puddle <= 0.0 {
+        let px = outx(g, 4.4, 1.45)
+        let py = outy(g, 4.4, 1.45)
+        let edge = kerb(g, px, py)
+        let h = sin(floor(px / 9.0) * 12.9 + floor(py / 9.0) * 78.2) * 43758.5
+        if edge < 0.0 && edge > -0.75 && h - floor(h) < 0.42 {
+            g.puddle = 1.1
+            g.hud[132] += 1.0
+            for k in 0..14 {
+                let f = 0.5 + rand(mut g) * 0.9
+                let out = (1.6 + rand(mut g) * 2.6) * f
+                let back = rand(mut g) * 3.0
+                let up = 1.8 + rand(mut g) * 2.4
+                puff(mut g, px + g.ca * back, py + g.sa * back, 0.2, g.vx * 0.45 - g.sa * out, g.vy * 0.45 + g.ca * out, up, 0.24 + rand(mut g) * 0.16, 0.75, 0xa9b6be)
+            }
+            for i in 0..PEOPLE {
+                let st = g.people[i].st
+                if st != STROLL && st != STANDING { continue }
+                let qx = g.people[i].x
+                let qy = g.people[i].y
+                if hypot(qx - px, qy - py) > 4.6 { continue }
+                g.people[i].scare = 0.7
+                g.people[i].rant = 3.5
+                g.hud[133] += 1.0
+                let who = g.people[i].who
+                tell(mut g, qx, qy, 2.0, 2, 0.0, false, who)
+            }
+        }
+    }
     // Humo del escape al acelerar.
     if push > 0.5 && v < 9.0 && rand(mut g) < 0.10 {
         let px = outx(g, -5.7, -0.8)

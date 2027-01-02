@@ -195,6 +195,8 @@ fn shop(mut g: G, q: House, x0: f32, y0: f32, x1: f32, y1: f32, top: f32) {
         // Toldo inclinado con su faldón.
         let p = ((h >> 18) % 8).to_f32() / 8.0
         let far = 0.95 + ((h >> 21) % 3).to_f32() * 0.15
+        // Con toldo, el rubro lleva sumado cien por cada medida de toldo: la página sabe dónde no llueve.
+        if n * 6 + 6 < 24000 { g.glow[n * 6 + 5] = (kind + 100 * (1 + (h >> 21) % 3)).to_f32() }
         let drop = 0.42
         let zt = z0 - 0.02
         let wx = -uy * far
