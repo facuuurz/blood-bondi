@@ -75,6 +75,8 @@ fn enter(mut g: G, i: u32, from: f32) {
     let id = g.ne[pick(mut g, g.neare)]
     let e = g.edges[id]
     if e.len < 22.0 || e.w < 3.0 { return }
+    // Más autos en las avenidas que en las calles de barrio.
+    if e.w < 9.0 && pick(mut g, 100) < 52 { return }
     let dir: u32 = if e.m == 1 { 0 } else { pick(mut g, 2) }
     let n = lanes(e, dir)
     if n == 0 { return }

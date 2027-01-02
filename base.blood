@@ -196,6 +196,8 @@ pub struct G {
     cseg: [Seg; 110000]
     ccell: [u32; 180001]
     citems: [u32; 600000]
+    // Frentes iluminados de lo último que se levantó: x, y, dirección a la calle (2), ancho y rubro.
+    glow: [f32; 24000]
     // Lo que lee la página.
     hud: [f32; 256]
     inst: [f32; 1900]
@@ -304,6 +306,7 @@ const N_SKINS: u32 = 19
 const N_CSEG: u32 = 20
 /// Desde qué cuadra empieza la ciudad de afuera; 0 si no se cargó.
 const N_CITY: u32 = 23
+const N_GLOW: u32 = 24
 
 /// Bytes que ocupa una `G`, para que la página los reserve.
 @export("size")

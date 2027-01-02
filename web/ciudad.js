@@ -77,7 +77,7 @@ export class Ciudad {
     // Fondo disponible desde un punto del frente hacia adentro.
     const fondo = (x, y, nx, ny) => { let d = 60; for (let i = 0; i < n; i++) { const ax = v[i * 2] - x, ay = v[i * 2 + 1] - y, ex = dx[i] * L[i], ey = dy[i] * L[i], det = nx * ey - ny * ex; if (Math.abs(det) < 1e-6) continue; const t = (ax * ey - ay * ex) / det, s = (ax * ny - ay * nx) / det; if (t > .5 && s >= 0 && s <= 1 && t < d) d = t; } return d; };
     const casa = (p, a) => { const r = R(), alta = a === 2 ? .30 + .60 * u : .08 + .62 * u; let pisos; if (r < alta) pisos = 4 + R() * (a === 2 ? 5 + 7 * u : 3 + 5 * u) | 0; else pisos = R() < .45 - .3 * u ? 0 : 1 + R() * (1.3 + 2.2 * u) | 0;
-      const e = pisos > 7 ? [2, 2, 3, 7, 1, 2][R() * 6 | 0] : pisos > 3 ? [2, 1, 2, 5, 0, 7][R() * 6 | 0] : u > .5 ? [0, 1, 4, 4, 5, 2][R() * 6 | 0] : [4, 4, 5, 4, 1, 5][R() * 6 | 0]; o.push({ p, h: pisos ? 4.2 + pisos * 3 + R() * .5 : 4.1 + R() * .7, e, s: R() * 2 ** 31 | 0 }); };
+      const e = pisos > 7 ? [2, 2, 3, 7, 1, 2][R() * 6 | 0] : pisos > 3 ? [2, 1, 2, 5, 0, 7][R() * 6 | 0] : u > .5 ? [0, 1, 4, 4, 5, 2][R() * 6 | 0] : [4, 4, 5, 4, 1, 5][R() * 6 | 0]; o.push({ p, h: pisos ? 4.2 + pisos * 3 + R() * .5 : 4.1 + R() * .7, e, s: R() * 2 ** 31 | 0, f: a === 2 ? 0 : 128 }); };
     const C = Array(n).fill(0), D = Array(n).fill(0), esq = []; // metros que ya ocupa la esquina al final y al principio de cada lado
     for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, cr = dx[a] * dy[i] - dy[a] * dx[i], ps = dx[a] * dx[i] + dy[a] * dy[i]; if (cr > -.2) continue; const giro = Math.atan2(-cr, ps); // ángulo interior = pi - giro
       if (giro > .9 && giro < 2.1 && L[a] > 15 && L[i] > 15 && av[a] && av[i]) { const s1 = Math.min(L[a] * .45, 8.5 + R() * 4), s2 = Math.min(L[i] * .45, 8.5 + R() * 4), c = 3.2, x = v[i * 2], y = v[i * 2 + 1]; esq[i] = { s1, s2 }; D[a] = s1; C[i] = s2;
@@ -92,7 +92,7 @@ export class Ciudad {
   /** Escribe casas en la cola de los arreglos de Blood y pide los vértices. */
   levantar(l) {
     const { U, F, d } = this.k(), h0 = d.tam.houses[0], c0 = d.tam.corners[0], r0 = d.tam.roofs[0]; let c = c0, r = r0;
-    l.forEach((q, i) => { const o = OF.houses.p + (h0 + i) * 8, n = q.p.length / 3; U[o] = c; U[o + 1] = n; F[o + 2] = q.h; U[o + 3] = q.e; U[o + 4] = q.s; U[o + 5] = 0; U[o + 6] = r; for (let j = 0; j < n; j++) { const k = OF.corners.p + (c + j) * 3; F[k] = q.p[j * 3]; F[k + 1] = q.p[j * 3 + 1]; U[k + 2] = q.p[j * 3 + 2]; } const t = q.t ?? Array.from({ length: n - 2 }, (_, j) => [0, j + 1, j + 2]).flat(); for (const j of t) U[OF.roofs.p + r++] = c + j; U[o + 7] = t.length; c += n; });
+    l.forEach((q, i) => { const o = OF.houses.p + (h0 + i) * 8, n = q.p.length / 3; U[o] = c; U[o + 1] = n; F[o + 2] = q.h; U[o + 3] = q.e; U[o + 4] = q.s; U[o + 5] = q.f ?? 0; U[o + 6] = r; for (let j = 0; j < n; j++) { const k = OF.corners.p + (c + j) * 3; F[k] = q.p[j * 3]; F[k + 1] = q.p[j * 3 + 1]; U[k + 2] = q.p[j * 3 + 2]; } const t = q.t ?? Array.from({ length: n - 2 }, (_, j) => [0, j + 1, j + 2]).flat(); for (const j of t) U[OF.roofs.p + r++] = c + j; U[o + 7] = t.length; c += n; });
     return this.pide(h0, h0 + l.length);
   }
 
@@ -129,8 +129,8 @@ export class Ciudad {
 
   /** Trabajo de cerca, una manzana por vez. Devuelve true cuando la parte está completa. */
   paso(c) {
-    const w = c.w ??= { i: 0, v: [], n: 0 }; if (w.i < c.m.length) { const m = c.m[w.i++]; if (!(m.f & 1)) { const l = this.lotes(m); if (l.length) { const v = this.levantar(l); w.v.push(v); w.n += v.n; } } return false; }
-    const o = w.o ??= []; const viejo = c.o; c.o = []; c.w = null; const a = this.asfalto(c); this.piso(a[0], a[1], this.mot.ms.calzada, c, a[2]);
+    const w = c.w ??= { i: 0, v: [], n: 0 }; if (w.i < c.m.length) { const m = c.m[w.i++]; if (!(m.f & 1)) { const l = this.lotes(m); if (l.length) { const v = this.levantar(l); w.v.push(v); w.n += v.n; if (v.luces) (w.luces ??= []).push(v.luces); } } return false; }
+    const o = w.o ??= []; const viejo = c.o; c.o = []; c.luces = w.luces; this.mot.luzCambio = (this.mot.luzCambio ?? 0) + 1; c.w = null; const a = this.asfalto(c); this.piso(a[0], a[1], this.mot.ms.calzada, c, a[2]);
     // Casas, todas juntas.
     if (w.n) { const J = { n: w.n, pos: new Float32Array(w.n * 3), uv: new Float32Array(w.n * 2), nor: new Int8Array(w.n * 3), capa: new Float32Array(w.n), tinte: new Uint8Array(w.n * 4) }; let k = 0; for (const v of w.v) { J.pos.set(v.pos, k * 3); J.uv.set(v.uv, k * 2); J.nor.set(v.nor, k * 3); J.capa.set(v.capa, k); J.tinte.set(v.tinte, k * 4); k += v.n; } this.casas(J, c); }
     const P = { ver: [[], [], []], pas: [[], [], []], cor: [[], []], rej: [[], [], []] }, cosas = c.cosas = { arboles: [], faroles: [], carteles: [] }, R = azar(mez32(c.cx | 0, c.cz | 0)), tapa = (q, b, y) => { const n = b.length / 2, k = q[0].length / 3; for (let i = 0; i < n; i++) { q[0].push(b[i * 2], y, b[i * 2 + 1]); q[1].push(0, 1, 0); } for (const t of T.ShapeUtils.triangulateShape(Array.from({ length: n }, (_, i) => new T.Vector2(b[i * 2], b[i * 2 + 1])), []).flat()) q[2].push(t + k); };

@@ -424,7 +424,7 @@ fn walkers(mut g: G) {
     for i in 0..PEOPLE {
         if g.people[i].st == STROLL { n += 1 }
     }
-    if n < 96 && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 40.0 }) }
+    if n < (if g.flow > 60 { 124 } else { 96 }) && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 40.0 }) }
 }
 
 fn stroller(mut g: G, from: f32) {

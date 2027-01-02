@@ -109,6 +109,120 @@ fn wash(n: u32, style: u32) -> u32 {
     }
 }
 
+/// Planta baja de vivienda que sirva para el estilo.
+fn choose_home(g: G, style: u32, seed: u32) -> u32 {
+    let n: u32 = 0
+    let any: u32 = 0
+    for i in 0..g.count[N_SKINS] {
+        let s = g.skins[i]
+        if s.kind != 1 || s.used != 1 { continue }
+        // Las persianas bajas salen una de cada cuatro veces.
+        if i == g.dims[21].to_u32() && (seed >> 6) % 4 != 0 { continue }
+        any = i
+        if s.styles & (1 << style) != 0 { n += 1 }
+    }
+    if n == 0 { return any }
+    let want = seed % n
+    for i in 0..g.count[N_SKINS] {
+        let s = g.skins[i]
+        if i == g.dims[21].to_u32() && (seed >> 6) % 4 != 0 { continue }
+        if s.kind == 1 && s.used == 1 && s.styles & (1 << style) != 0 {
+            if want == 0 { return i }
+            want -= 1
+        }
+    }
+    any
+}
+
+/// Un local: vidriera, cartel saliente y, a veces, toldo. `dims[20]` es la primera capa de locales, `dims[22]` cuántos hay,
+/// `dims[23]` la primera capa de carteles y `dims[24]` la de toldos.
+fn shop(mut g: G, q: House, x0: f32, y0: f32, x1: f32, y1: f32, top: f32) {
+    let l = max(hypot(x1 - x0, y1 - y0), 0.01)
+    let ux = (x1 - x0) / l
+    let uy = (y1 - y0) / l
+    let mx = (x0 + x1) * 0.5
+    let my = (y0 + y1) * 0.5
+    let many = g.dims[22].to_u32()
+    // Los de al lado caen siempre en otro rubro; enfrente y a la vuelta, casi siempre.
+    let kind = ((floor(mx / 5.6) * 5.0 + floor(my / 5.6) * 3.0 + 100000.0).to_u32() + (q.seed >> 9) % 2) % many
+    let h = hash((mx * 3.0).to_i32(), (my * 3.0).to_i32(), 17)
+    g.tint = 0xffffffff
+    g.skin = g.dims[20].to_u32() + kind
+    wall(mut g, x0, y0, x1, y1, 0.0, top, 0.0, 1.0, 0.0, 1.0)
+    let n = g.count[N_GLOW]
+    if n * 6 + 6 < 24000 {
+        g.glow[n * 6] = mx
+        g.glow[n * 6 + 1] = my
+        g.glow[n * 6 + 2] = -uy
+        g.glow[n * 6 + 3] = ux
+        g.glow[n * 6 + 4] = l
+        g.glow[n * 6 + 5] = kind.to_f32()
+        g.count[N_GLOW] = n + 1
+    }
+    // Cartel con volumen: seis nombres por rubro, repartidos en láminas de 32.
+    let s = kind * 6 + h % 6
+    let cell = s % 32
+    let cu = (cell % 2).to_f32() * 0.5
+    let cv = 1.0 - ((cell / 2).to_f32() + 1.0) / 16.0
+    let in0 = 0.14 + ((h >> 4) % 3).to_f32() * 0.12
+    let ax = x0 + ux * in0
+    let ay = y0 + uy * in0
+    let bx = x1 - ux * in0
+    let by = y1 - uy * in0
+    let out: f32 = 0.14 + ((h >> 7) % 3).to_f32() * 0.05
+    let ox = -uy * out
+    let oy = ux * out
+    let z0: f32 = top * 0.742
+    let z1: f32 = top * 0.742 + 0.72
+    g.skin = g.dims[23].to_u32() + s / 32
+    wall(mut g, ax + ox, ay + oy, bx + ox, by + oy, z0, z1, cu + 0.002, cu + 0.498, cv + 0.002, cv + 0.0605)
+    // Cantos del cartel, con el color del borde.
+    let e0 = cu + 0.003
+    let e1 = cu + 0.006
+    let f0 = cv + 0.003
+    let f1 = cv + 0.006
+    wall(mut g, ax, ay, ax + ox, ay + oy, z0, z1, e0, e1, f0, f1)
+    wall(mut g, bx + ox, by + oy, bx, by, z0, z1, e0, e1, f0, f1)
+    for side in 0..2u32 {
+        let z = if side == 0 { z1 } else { z0 }
+        let up: f32 = if side == 0 { 1.0 } else { -1.0 }
+        vert(mut g, ax, ay, z, 0.0, 0.0, up, e0, f0)
+        vert(mut g, bx, by, z, 0.0, 0.0, up, e1, f0)
+        vert(mut g, bx + ox, by + oy, z, 0.0, 0.0, up, e1, f1)
+        vert(mut g, ax + ox, ay + oy, z, 0.0, 0.0, up, e0, f1)
+    }
+    if (h >> 11) % 100 < 46 && l > 4.0 {
+        // Toldo inclinado con su faldón.
+        let p = ((h >> 18) % 8).to_f32() / 8.0
+        let far = 0.95 + ((h >> 21) % 3).to_f32() * 0.15
+        let drop = 0.42
+        let zt = z0 - 0.02
+        let wx = -uy * far
+        let wy = ux * far
+        let k = hypot(far, drop)
+        g.skin = g.dims[24].to_u32()
+        for face in 0..2u32 {
+            let d: f32 = if face == 0 { 1.0 } else { -1.0 }
+            let lower = if face == 0 { 0.0 } else { 0.02 }
+            vert(mut g, ax, ay, zt - lower, -uy * drop / k * d, ux * drop / k * d, far / k * d, 0.0, p + 0.12)
+            vert(mut g, bx, by, zt - lower, -uy * drop / k * d, ux * drop / k * d, far / k * d, l / 6.0, p + 0.12)
+            vert(mut g, bx + wx, by + wy, zt - drop - lower, -uy * drop / k * d, ux * drop / k * d, far / k * d, l / 6.0, p + 0.035)
+            vert(mut g, ax + wx, ay + wy, zt - drop - lower, -uy * drop / k * d, ux * drop / k * d, far / k * d, 0.0, p + 0.035)
+        }
+        wall(mut g, ax + wx, ay + wy, bx + wx, by + wy, zt - drop - 0.24, zt - drop, 0.0, l / 6.0, p + 0.003, p + 0.033)
+        for e in 0..2u32 {
+            let px = if e == 0 { ax } else { bx }
+            let py = if e == 0 { ay } else { by }
+            let nx = if e == 0 { -ux } else { ux }
+            let ny = if e == 0 { -uy } else { uy }
+            vert(mut g, px, py, zt, nx, ny, 0.0, 0.01, p + 0.1)
+            vert(mut g, px + wx, py + wy, zt - drop, nx, ny, 0.0, 0.03, p + 0.06)
+            vert(mut g, px + wx, py + wy, zt - drop - 0.24, nx, ny, 0.0, 0.03, p + 0.02)
+            vert(mut g, px, py, zt - 0.26, nx, ny, 0.0, 0.01, p + 0.05)
+        }
+    }
+}
+
 fn raise(mut g: G, q: House) {
     let seed = q.seed
     let tone = wash(seed >> 3, q.style)
@@ -136,25 +250,28 @@ fn raise(mut g: G, q: House) {
             let n = max(floor(l / bay + 0.5), 1.0)
             let u0 = floor(shift) / us.bays
             let u1 = u0 + n / us.bays
-            let lw = max(floor(l / ls.w + 0.5), 0.0)
-            let v0: f32 = 0.0
             let bit = l < 6.0
             g.tint = tone
             g.skin = low
-            if bit {
-                wall(mut g, a.x, a.y, b.x, b.y, 0.0, ground, run / ls.w, (run + l) / ls.w, 0.0, 1.0)
-            } else if lw < 1.5 {
-                let cut = min(l / ls.w, 1.0)
-                wall(mut g, a.x, a.y, b.x, b.y, 0.0, ground, 0.0, if lw >= 1.0 { 1.0 } else { cut }, 0.0, 1.0)
-            } else {
-                // Cada local de la cuadra es distinto del de al lado.
-                let many = lw.to_u32()
+            // Locales a la calle o casas, según el lugar. Los locales van de a seis metros y nunca hay dos iguales seguidos.
+            let dice = hash(seed.to_i32(), k.to_i32(), 31) % 100
+            let shops = if q.flags & 128 != 0 { dice < 14 } else if q.style == 3 || q.style == 7 { dice < 45 } else { dice < 76 }
+            let many = (max(floor(l / 6.0 + 0.5), 1.0)).to_u32()
+            if l >= 4.2 && shops && g.dims[22] > 0.0 && ground > 3.6 {
                 for t in 0..many {
-                    let f0 = t.to_f32() / lw
-                    let f1 = (t.to_f32() + 1.0) / lw
-                    g.skin = choose_skin(g, 1, q.style, (seed >> 5) + t * 3 + k)
-                    wall(mut g, a.x + (b.x - a.x) * f0, a.y + (b.y - a.y) * f0, a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1, 0.0, ground, 0.0, 1.0, 0.0, 1.0)
+                    let f0 = t.to_f32() / many.to_f32()
+                    let f1 = (t.to_f32() + 1.0) / many.to_f32()
+                    shop(mut g, q, a.x + (b.x - a.x) * f0, a.y + (b.y - a.y) * f0, a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1, ground)
                 }
+                g.tint = tone
+                bit = false
+            } else {
+                // Una vivienda: se estira un poco para entrar justa.
+                let home = choose_home(g, q.style, seed >> 5)
+                let hs = g.skins[home]
+                g.skin = home
+                let lw = max(floor(l / hs.w + 0.5), 1.0)
+                if bit { wall(mut g, a.x, a.y, b.x, b.y, 0.0, ground, run / hs.w, (run + l) / hs.w, 0.0, 1.0) } else { wall(mut g, a.x, a.y, b.x, b.y, 0.0, ground, 0.0, lw, 0.0, 1.0) }
             }
             if bit {
                 u0 = run / us.w
@@ -165,7 +282,7 @@ fn raise(mut g: G, q: House) {
             }
             if rest > 0.6 {
                 g.skin = up
-                wall(mut g, a.x, a.y, b.x, b.y, ground, q.h, u0, u1, v0, v0 + max(floors, 1.0) / us.floors)
+                wall(mut g, a.x, a.y, b.x, b.y, ground, q.h, u0, u1, 0.0, max(floors, 1.0) / us.floors)
             }
             g.skin = PLASTER
             if q.style != 3 && q.style != 6 {
@@ -263,6 +380,7 @@ fn raise(mut g: G, q: House) {
 @export("build")
 pub fn build(mut g: G, from: u32, to: u32) -> u32 {
     g.n = 0
+    g.count[N_GLOW] = 0
     for i in from..to {
         let q = g.houses[i]
         raise(mut g, q)
