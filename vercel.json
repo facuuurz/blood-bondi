@@ -6,7 +6,7 @@
   "outputDirectory": "web",
   "headers": [
     {
-      "source": "/(datos|fuentes)/(.*)",
+      "source": "/(datos|fuentes|voces)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
