@@ -172,17 +172,17 @@ pub struct G {
     // El mapa. La página llena estos arreglos; el orden y los tamaños están también en mapa.js.
     dims: [f32; 32]
     count: [u32; 32]
-    nodes: [Node; 4000]
-    edges: [Edge; 8000]
-    epts: [Pt; 60000]
-    out0: [u32; 4001]
-    outs: [u32; 16000]
+    nodes: [Node; 24000]
+    edges: [Edge; 38000]
+    epts: [Pt; 100000]
+    out0: [u32; 24001]
+    outs: [u32; 76000]
     segs: [Seg; 200000]
     posts: [Post; 30000]
     cell0: [u32; 120001]
     items: [u32; 700000]
-    curb0: [u32; 6001]
-    cpts: [Pt; 120000]
+    curb0: [u32; 20001]
+    cpts: [Pt; 140000]
     slots: [Slot; 12000]
     lights: [Light; 4000]
     route: [Pt; 4000]
@@ -192,6 +192,12 @@ pub struct G {
     corners: [Corner; 220000]
     roofs: [u32; 700000]
     skins: [Skin; 48]
+    // La ciudad de afuera de los recorridos: cordones de cada manzana y su grilla. La llena ciudad.js.
+    cseg: [Seg; 110000]
+    ccell: [u32; 180001]
+    citems: [u32; 600000]
+    // Frentes iluminados de lo último que se levantó: x, y, dirección a la calle (2), ancho y rubro.
+    glow: [f32; 24000]
     // Lo que lee la página.
     hud: [f32; 256]
     inst: [f32; 1900]
@@ -284,6 +290,11 @@ pub struct G {
     nearp: u32
     np: [u32; 400]
     shift: [f32; 150]
+    // El del QR: 1 espera que el chofer decida, 2 está probando otra vez.
+    qr: u32
+    // Colectivos de la 1010 que faltan aparecer en fila.
+    conv: u32
+    convt: f32
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.
@@ -297,6 +308,10 @@ const N_HALTS: u32 = 14
 const N_CROSS: u32 = 15
 const N_HOUSES: u32 = 16
 const N_SKINS: u32 = 19
+const N_CSEG: u32 = 20
+/// Desde qué cuadra empieza la ciudad de afuera; 0 si no se cargó.
+const N_CITY: u32 = 23
+const N_GLOW: u32 = 24
 
 /// Bytes que ocupa una `G`, para que la página los reserve.
 @export("size")

@@ -14,7 +14,7 @@ function desviar(R, D) {
 }
 
 /** Arma lo que pasa en un viaje. Con la misma semilla sale siempre lo mismo. `siempre` fuerza eventos, para probar. */
-export function armarSucesos(d, R, { semilla = 1, noche = false, siempre = false, cuantos = 1 } = {}) {
+export function armarSucesos(d, R, { semilla = 1, noche = false, siempre = false, cuantos = 1, fijos = [], tram = false } = {}) {
   const r = azar(semilla ^ 0x5bd1e995), de = l => l[r() * l.length | 0], lista = [], cosas = [], gente = [], obst = [], cerrar = []; let rec = { ...R, lugares: R.lugares ?? [] };
   const cosa = (k, x, y, a, extra) => { const [ra, m] = RADIO[k]; cosas.push({ k, x, y, a, r: ra, m, ...extra }); }, persona = (x, y, a, clip, quien = [0, 1, 2, 4, 5, 6, 7, 8, 9][r() * 9 | 0], mas) => gente.push({ x, y, a, clip, quien, f: r() * 9, ...mas });
   // Uno de cada tres viajes, si se puede, tiene una calle cortada y un desvío.
@@ -42,6 +42,11 @@ export function armarSucesos(d, R, { semilla = 1, noche = false, siempre = false
     if (tipo === 'choque' || tipo === 'moto') { const a1 = a + (r() - .5) * .5; S.autos = [[...e0(3.2, cen), a1, 1 + (r() * 4 | 0), de([0xe9e9e6, 0x27466f, 0x7d1f22, 0x9a9ea3])]]; cosa('auto', ...e0(3.2, cen), a1, { invisible: true }); if (tipo === 'moto') { S.autos.push([...e0(7.2, cen), a + 1.9, 6, 0xb02020, 1.35]); cosa('motor', ...e0(7.2, cen), a, { invisible: true }); } else { S.autos.push([...e0(7.6, cen), a + Math.PI * .88, 2, 0x33363b]); cosa('auto', ...e0(7.6, cen), a, { invisible: true }); } const v = lado * borde + lado * 1.1; for (let k = 0; k < 5; k++) persona(...e0(2 + k * 1.5, v + (r() - .5) * .4), a - lado * 1.57, de([1, 1, 4, 5])); persona(...e0(5.5, lado * (borde - .4)), a + 1, 4); persona(...e0(5.5, lado * (borde - 1.3)), a - 2, 4); }
     else { cosa('valla', ...e0(-.9, cen), a); cosa('valla', ...e0(la + .9, cen), a); cosa('cartel', ...e0(-9, lado * (borde - .5)), a, { texto: 'OBRA' }); obra(tipo, e0, a, la, an, cen); }
   }
+  // Control de horario: un planillero a mitad de camino. Solo cuando el viaje tiene reloj.
+  let control = null; if (rec.paradas.length > 4 && !(rec.desvio && rec.desvio.s1 > rec.p.at(-1) * .5)) { const m = Math.round(rec.paradas.length * .6), P = rec.paradas[m], s = P.s - 75, q = punto(rec.p, s), L = (rec.lugares.length ? rec.lugares : [[s, P.l ?? 4, 9]]).reduce((a, b) => Math.abs(b[0] - s) < Math.abs(a[0] - s) ? b : a), o = Math.min(L[1], 7) + .9, c = Math.cos(q.a), t = Math.sin(q.a), en = (f, k) => [q.x + c * f - t * k, q.y + t * f + c * k]; if (s > rec.paradas[1].s) { control = { s, x: en(0, o)[0], y: en(0, o)[1], a: q.a, n: P.n, m }; cosa('mesa', ...en(0, o + .5), q.a); persona(...en(.1, o + 1.15), q.a - 1.57, 1, 5); persona(...en(-1.2, o + .7), q.a - 1.2, 4, 3); cosa('cartel', ...en(-4, o - .3), q.a, { texto: 'CONTROL' }); } }
+  // El TramBondi: uno fijo en su esquina y, cada tanto, otro en el camino. Nadie sale lastimado.
+  const quemado = (x, y, a, s) => { const c = Math.cos(a), t = Math.sin(a), en = (f, k) => [x + c * f - t * k, y + t * f + c * k]; lista.push({ tipo: 'trambondi', x, y, a, s, corta: false }); for (let f = -8; f <= 8; f += 2.3) { cosa('auto', ...en(f, 0), a, { invisible: true }); obst.unshift([...en(f, 0), 1.5]); } for (let f = -12; f <= 9; f += 3) cosa('cono', ...en(f, -1.9), a); for (const k of [-1, .6]) cosa('valla', ...en(-11.4, k), a); persona(...en(-3.4, 4.95), a - 1.9, 4, 3, { pica: true }); persona(...en(-4.6, 4.6), a - 1.5, 1, 3); persona(...en(1.5, 2.5), a + 2.6, 4, 3); for (let i = 0; i < 9; i++) persona(...en(1.5 + i * .95 + r() * .4, 3.4 + r() * 1.4), a - 2.1 + (r() - .5) * .5, de([1, 1, 4, 5, 1])); };
+  for (const f of fijos) quemado(f.x, f.y, f.a, -1e6); if (tram || r() < .17) { const l = rec.lugares.filter(l => l[1] + l[2] > 9.5 && !puestos.some(s => Math.abs(s - l[0]) < 120) && !(rec.desvio && l[0] > rec.desvio.s0 - 90 && l[0] < rec.desvio.s1 + 90) && !rec.paradas.some(p => Math.abs(p.s - l[0]) < 45) && !rec.cruces.some(c => c[0] - l[0] > -24 && c[0] - l[0] < 16)), q = tram ? l[0] : l.length && de(l); if (q) { const { x, y, a } = punto(rec.p, q[0]), lado = q[2] > q[1] ? -1 : 1, k = lado > 0 ? q[1] - 1.45 : -(q[2] - 1.45); if (Math.abs(k) > 2.9) quemado(x - Math.sin(a) * k, y + Math.cos(a) * k, lado > 0 ? a : a + Math.PI, q[0]); } }
   // Pasacalles colgados de vereda a vereda, solo en el barrio que los tiene.
   const PASA = /Almagro/.test(d.meta?.nombre ?? '') ? ['MARIANO|LA PANADERA TE EXTRAÑA'] : [], telas = []; if (PASA.length) { const fin = rec.p.at(-1), ll = rec.lugares.filter(l => l[1] + l[2] < 24 && !(rec.desvio && l[0] > rec.desvio.s0 - 20 && l[0] < rec.desvio.s1 + 20)); for (const q of [.1, .47, .78]) { const l = ll.filter(l => !telas.some(t => Math.abs(t.s - l[0]) < 200)).sort((m, n) => Math.abs(m[0] - q * fin) - Math.abs(n[0] - q * fin))[0]; if (l) telas.push({ ...punto(rec.p, l[0]), s: l[0], der: l[1], izq: l[2], texto: PASA[0] }); } }
   // Bares y boliches del barrio. De noche hay más gente y fiesta.
@@ -49,11 +54,11 @@ export function armarSucesos(d, R, { semilla = 1, noche = false, siempre = false
   for (const b of fiestas) { const c = Math.cos(b.a), s = Math.sin(b.a), en = (f, l) => [b.x + c * f - s * l, b.y + s * f + c * l]; for (let i = 0; i < 9; i++) persona(...en(.9 + r() * 1.5, (r() - .5) * 4.2), r() * 6.28, 4, undefined, { baila: true }); for (let i = 0; i < 6; i++) persona(...en(.75, 2.9 + i * .62), b.a + Math.PI / 2 * -1, de([1, 1, 4]), undefined); persona(...en(.6, 2.3), b.a, 1, 5); }
   // Muebles fijos del mapa.
   const muebles = (d.muebles ?? []).map(([k, x, y, a]) => ({ k, x, y, a, r: RADIO[k][0], m: RADIO[k][1], fijo: true }));
-  return { rec, lista, cosas: [...muebles, ...cosas].slice(0, 6000), gente, obst: obst.slice(0, 48), cerrar: cerrar.slice(0, 8), bares, fiestas, telas };
+  return { rec, lista, cosas: [...muebles, ...cosas].slice(0, 6000), gente, obst: obst.slice(0, 48), cerrar: cerrar.slice(0, 8), bares, fiestas, telas, control };
 }
 
 /** Copia las cosas y los obstáculos a la memoria de Blood. */
 export function ponerSucesos(S, F, U, OF) {
   S.cosas.forEach((c, i) => { const o = OF.props.p + i * 12; F.fill(0, o, o + 12); F[o] = c.x; F[o + 1] = c.y; F[o + 2] = c.a; F[o + 3] = c.r; U[o + 4] = c.m; }); F.fill(0, OF.obst.p, OF.obst.p + 144); S.obst.forEach((c, i) => F.set(c, OF.obst.p + i * 3)); U.fill(0, OF.shut.p, OF.shut.p + 8); S.cerrar.forEach((c, i) => U[OF.shut.p + i] = c + 1);
-  const a = OF.ask.p; F.fill(0, a, a + 16); F[a + 1] = .09; F[a + 2] = .24; F[a + 3] = .09; F[a + 8] = S.cosas.length;
+  const a = OF.ask.p; F.fill(0, a, a + 16); F[a + 1] = .09; F[a + 2] = .24; F[a + 3] = .09; F[a + 8] = S.cosas.length; F[a + 9] = .06;
 }

@@ -35,6 +35,18 @@ fn pick_kind(mut g: G) -> u32 {
     if r < 27 { 0 } else if r < 45 { 1 } else if r < 66 { 2 } else if r < 75 { 3 } else if r < 87 { 4 } else if r < 90 { 5 } else if r < 97 { 6 } else { 7 }
 }
 
+/// Color de cada línea de colectivos. Los mismos números están en flota.js, con el cartel que les toca.
+fn linecol(n: u32) -> u32 {
+    match n % 8 {
+        0 | 1 | 2 => 0x1b3f93,
+        3 => 0x1f7a3d,
+        4 => 0xd8731c,
+        5 => 0x7a2a8a,
+        6 => 0xb3202c,
+        _ => 0x1a8f9c,
+    }
+}
+
 fn blank() -> Car {
     Car {
         st: GONE, kind: 0, x: 0.0, y: 0.0, a: 0.0, vx: 0.0, vy: 0.0, w: 0.0, v: 0.0, sp: 8.0, t: 0.0, col: 0, brake: 0.0, odo: 0.0,
@@ -63,6 +75,8 @@ fn enter(mut g: G, i: u32, from: f32) {
     let id = g.ne[pick(mut g, g.neare)]
     let e = g.edges[id]
     if e.len < 22.0 || e.w < 3.0 { return }
+    // Más autos en las avenidas que en las calles de barrio.
+    if e.w < 9.0 && pick(mut g, 100) < 52 { return }
     let dir: u32 = if e.m == 1 { 0 } else { pick(mut g, 2) }
     let n = lanes(e, dir)
     if n == 0 { return }
@@ -78,7 +92,13 @@ fn enter(mut g: G, i: u32, from: f32) {
     for k in 0..48u32 { if g.obst[k].r > 0.0 && hypot(g.obst[k].x - p.x, g.obst[k].y - p.y) < 11.0 { return } }
     g.shift[i] = 0.0
     let kind = pick_kind(mut g)
-    if kind == 7 && e.w < 9.0 { kind = 2 }
+    // Por las avenidas pasan colectivos seguido.
+    if e.w > 10.5 && pick(mut g, 100) < 13 { kind = 7 }
+    if kind == 7 {
+        let fleet: u32 = 0
+        for k in 0..CARS { if g.cars[k].st == DRIVING && g.cars[k].kind == 7 { fleet += 1 } }
+        if e.w < 9.0 || fleet >= 9 { kind = 2 }
+    }
     let c = blank()
     c.st = DRIVING
     c.kind = kind
@@ -91,8 +111,44 @@ fn enter(mut g: G, i: u32, from: f32) {
     c.s = s
     c.sp = (if e.w > 10.0 { 11.0 } else { 7.5 }) + rand(mut g) * 3.5
     c.v = c.sp * 0.6
-    c.col = carcol(pick(mut g, 12))
+    c.col = if kind == 7 { linecol(pick(mut g, 8)) } else { carcol(pick(mut g, 12)) }
     g.cars[i] = c
+}
+
+/// Afuera del mapa detallado no hay lugares marcados: estaciona contra el cordón derecho de las calles comunes.
+fn roadside(mut g: G) {
+    if g.neare == 0 { return }
+    let id = g.ne[pick(mut g, g.neare)]
+    if id < g.count[N_CITY] { return }
+    let e = g.edges[id]
+    if e.m == 0 || e.w < 6.4 || e.w > 9.0 || e.len < 45.0 { return }
+    let many = ((e.len - 30.0) / 5.6).to_u32()
+    let k = pick(mut g, many)
+    // Siempre los mismos lugares vacíos: garages y esquinas.
+    if hash(id.to_i32(), k.to_i32(), 6) % 100 > 66 { return }
+    let p = along_curve(g.epts, e.p0, e.pn, 16.0 + k.to_f32() * 5.6)
+    let o = e.w * 0.5 - 1.05
+    let x = p.x - sin(p.z) * o
+    let y = p.y + cos(p.z) * o
+    if hypot(x - g.bx, y - g.by) > 200.0 || (g.clock >= 0.0 && seen(g, x, y, 165.0)) || !clear_spot(g, x, y, 5.2) { return }
+    for i in 0..CARS {
+        if g.cars[i].st != GONE { continue }
+        let c = blank()
+        c.st = PARKED
+        c.kind = match hash(id.to_i32(), k.to_i32(), 9) % 12 {
+            0 | 1 | 2 | 3 | 4 => 2,
+            5 | 6 | 7 => 1,
+            8 | 9 => 4,
+            10 => 3,
+            _ => 5,
+        }
+        c.x = x
+        c.y = y
+        c.a = p.z
+        c.col = carcol(hash(id.to_i32(), k.to_i32(), 2))
+        g.cars[i] = c
+        return
+    }
 }
 
 /// Activa los autos estacionados que quedan cerca.
@@ -102,6 +158,7 @@ fn park(mut g: G) {
         if g.cars[i].st == PARKED { busy += 1 }
     }
     if busy >= 78 { return }
+    if g.count[N_CITY] > 0 { for t in 0..3u32 { roadside(mut g) } }
     for tries in 0..6u32 {
         if g.nears == 0 { return }
         let id = g.ns[pick(mut g, g.nears)]
@@ -223,6 +280,13 @@ fn drive(mut g: G, i: u32, speed: f32) {
                     break
                 }
             }
+        }
+        // Los colectivos paran cada tanto a levantar gente: `t` arriba de veinte es que está en la parada.
+        if c.kind == 7 && e.w > 9.0 {
+            if c.t > 20.0 {
+                want = 0.0
+                red = true
+            } else if c.t <= 0.0 && gap > 14.0 && c.v > 3.0 && rand(mut g) < 0.0011 { c.t = 25.0 }
         }
         // Afloja antes de la esquina.
         if gap < 14.0 && g.nodes[n].sem == 0 { want = min(want, 5.5 + max(gap, 0.0) * 0.25) }
@@ -361,7 +425,99 @@ fn resume(mut g: G, i: u32) {
     g.cars[i] = c
 }
 
+/// Cinco de la misma línea, todos juntos: entran de a uno por atrás, por el carril de al lado.
+@export("convoy")
+pub fn convoy(mut g: G, n: u32) {
+    g.conv = n
+    g.convt = 0.0
+}
+
+/// Puntos o bronca por algo que decide la página: el control de horario.
+@export("prize")
+pub fn prize(mut g: G, points: f32, rage: f32) {
+    g.score = max(g.score + points, 0.0)
+    anger(mut g, rage)
+}
+
+fn line_up(mut g: G) {
+    g.convt -= DT
+    if g.conv == 0 || g.convt > 0.0 { return }
+    g.convt = 0.3
+    let best: f32 = 9.0
+    let id: u32 = 999999
+    let dir: u32 = 0
+    let at: f32 = 0.0
+    for i in 0..g.neare {
+        let e = g.edges[g.ne[i]]
+        if e.w < 9.5 || e.len < 60.0 { continue }
+        for d in 0..2u32 {
+            if lanes(e, d) < 2 { continue }
+            for k in 0..24u32 {
+                let s = e.len * (k.to_f32() + 0.5) / 24.0
+                let p = on_edge(g, e, d, 0, s)
+                let gap = hypot(p.x - g.bx, p.y - g.by)
+                if gap < best + 6.0 && cos(p.z - g.a) > 0.9 && gap < 14.0 && abs(s - at) >= 0.0 {
+                    if gap < best || id == 999999 {
+                        best = min(gap, best)
+                        id = g.ne[i]
+                        dir = d
+                        at = s
+                    }
+                }
+            }
+        }
+    }
+    if id == 999999 { return }
+    let e = g.edges[id]
+    // El carril más lejos del que usa el jugador.
+    let lane: u32 = 0
+    let far: f32 = 0.0
+    for k in 0..lanes(e, dir) {
+        let p = on_edge(g, e, dir, k, at)
+        let side = abs(-(p.x - g.bx) * sin(p.z) + (p.y - g.by) * cos(p.z))
+        if side > far {
+            far = side
+            lane = k
+        }
+    }
+    let s = max(at - 36.0, start_at(g, e, dir) + 6.0)
+    if far < 2.7 || at - s < 24.0 { return }
+    let p = on_edge(g, e, dir, lane, s)
+    if !clear_spot(g, p.x, p.y, 12.8) { return }
+    for i in 0..CARS {
+        if g.cars[i].st != GONE { continue }
+        let c = blank()
+        c.st = DRIVING
+        c.kind = 7
+        c.x = p.x
+        c.y = p.y
+        c.a = p.z
+        c.e = id
+        c.dir = dir
+        c.lane = lane
+        c.s = s
+        c.sp = 13.0
+        c.v = 9.0
+        c.t = 19.0
+        c.col = linecol(0)
+        g.shift[i] = 0.0
+        g.cars[i] = c
+        g.conv -= 1
+        g.hud[130] += 1.0
+        return
+    }
+    // No hay lugar: se va un auto estacionado que no se ve.
+    for i in 0..CARS {
+        if g.cars[i].st == PARKED && hypot(g.cars[i].x - g.bx, g.cars[i].y - g.by) > 90.0 {
+            if g.cars[i].slot != 999999 { g.used[g.cars[i].slot] = 0 }
+            g.cars[i].st = GONE
+            return
+        }
+    }
+}
+
 fn traffic(mut g: G) {
+    line_up(mut g)
     let speed = hypot(g.vx, g.vy)
     let moving: u32 = 0
     for i in 0..CARS {

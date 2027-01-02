@@ -338,7 +338,18 @@ fn walkers(mut g: G) {
                 p.t = 0.0
                 let s = free_seat(g)
                 let broke = g.mode == 1 && g.dodge == 999 && i != g.vend && g.clock - g.ask[0] > 45.0 && rand(mut g) < g.ask[1]
-                if broke {
+                let qr = !broke && g.mode == 1 && g.dodge == 999 && i != g.vend && g.clock - g.ask[0] > 25.0 && rand(mut g) < g.ask[9]
+                if qr {
+                    // No le anda el QR: traba la puerta hasta que el chofer resuelva.
+                    p.st = DODGER
+                    p.vx = 0.0
+                    p.vy = 0.0
+                    p.y = 0.45
+                    g.dodge = i
+                    g.dodget = 14.0
+                    g.qr = 1
+                    g.ask[0] = g.clock
+                } else if broke {
                     // Se queda al lado del chofer hasta que decida.
                     p.st = DODGER
                     p.vx = 0.0
@@ -357,7 +368,7 @@ fn walkers(mut g: G) {
                     p.vy = 0.0
                 }
                 g.hud[16] += 1.0
-                if !broke && i != g.vend && rand(mut g) < 0.35 { tell(mut g, 0.0, 0.0, 0.0, 5, 1.0, false, p.who) }
+                if !broke && !qr && i != g.vend && rand(mut g) < 0.35 { tell(mut g, 0.0, 0.0, 0.0, 5, 1.0, false, p.who) }
             } else if speed > 3.0 {
                 // Lo dejaste a pie.
                 p.st = STROLL
@@ -424,7 +435,7 @@ fn walkers(mut g: G) {
     for i in 0..PEOPLE {
         if g.people[i].st == STROLL { n += 1 }
     }
-    if n < 96 && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 40.0 }) }
+    if n < (if g.flow > 60 { 124 } else { 96 }) && g.nearc > 0 { stroller(mut g, if g.clock < 0.0 { 6.0 } else { 40.0 }) }
 }
 
 fn stroller(mut g: G, from: f32) {
@@ -606,6 +617,27 @@ fn settle(mut g: G, yes: u32) {
     if g.dodge == 999 { return }
     let i = g.dodge
     let p = g.people[i]
+    if g.qr == 1 && yes == 0 {
+        // Que pruebe de nuevo: la fila se impacienta.
+        g.qr = 2
+        g.dodget = 5.0
+        anger(mut g, 1.5)
+        return
+    }
+    if g.qr != 0 {
+        g.dodge = 999
+        g.hud[120] = 0.0
+        g.hud[128] = 0.0
+        g.qr = 0
+        if p.st != DODGER { return }
+        p.st = STANDING
+        p.vx = -1.0
+        g.people[i] = p
+        g.score = max(g.score - 40.0, 0.0)
+        g.hud[129] = 1.0
+        g.hud[131] += 1.0
+        return
+    }
     g.dodge = 999
     g.hud[120] = 0.0
     g.hud[127] += 1.0
@@ -653,7 +685,30 @@ fn company(mut g: G) {
         g.hud[120] = g.dodge.to_f32() + 1.0
         g.hud[121] = max(g.dodget, 0.0)
         g.hud[122] = g.people[g.dodge].who.to_f32()
-        if g.dodget <= 0.0 { settle(mut g, 1) }
+        g.hud[128] = g.qr.to_f32()
+        if g.dodget <= 0.0 {
+            if g.qr == 2 && rand(mut g) < 0.55 {
+                // Por fin anduvo.
+                let p = g.people[g.dodge]
+                if p.st == DODGER {
+                    p.st = STANDING
+                    p.vx = -1.0
+                    g.people[g.dodge] = p
+                }
+                g.dodge = 999
+                g.qr = 0
+                g.score += 120.0
+                g.hud[120] = 0.0
+                g.hud[128] = 0.0
+                g.hud[129] = 2.0
+                g.hud[131] += 1.0
+            } else if g.qr == 2 {
+                g.qr = 1
+                g.dodget = 14.0
+                g.hud[129] = 3.0
+                g.hud[131] += 1.0
+            } else { settle(mut g, 1) }
+        }
     }
     g.hud[126] = g.freeriders.to_f32()
     if g.vend != 999 {

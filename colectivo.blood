@@ -27,6 +27,32 @@ fn hit(mut g: G, nx: f32, ny: f32, deep: f32, arm: f32, x: f32, y: f32) {
     }
 }
 
+/// Afuera del mapa detallado las casas empiezan a cuatro metros del cordón. Donde no hay ni calle ni vereda se termina la ciudad.
+fn city_walls(mut g: G) {
+    let far = true
+    for k in 0..5u32 {
+        let arm = -4.35 + k.to_f32() * 2.175
+        let x = g.bx + g.ca * arm
+        let y = g.by + g.sa * arm
+        let d = city_kerb(g, x, y)
+        if d.z > -9.0 { far = false }
+        let deep = d.z + BUSY - 3.9
+        if deep > 0.0 && deep < 4.0 { hit(mut g, d.x, d.y, deep, arm, x, y) }
+    }
+    if !far || inside_map(g, g.bx, g.by) { return }
+    let p = nearest_street(g, g.bx, g.by)
+    if p.z > 11.0 && p.z < 900.0 { hit(mut g, p.x, p.y, min(p.z - 11.0, 0.6), 0.0, g.bx, g.by) }
+}
+
+/// ¿Ese punto está en el mapa detallado? Mira si hay paredes o cordones cerca.
+fn inside_map(g: G, x: f32, y: f32) -> bool {
+    for k in 0..9u32 {
+        let c = cell(g, x + (k % 3).to_f32() * 16.0 - 16.0, y + (k / 3).to_f32() * 16.0 - 16.0)
+        if c != 999999 && g.cell0[c + 1] > g.cell0[c] { return true }
+    }
+    false
+}
+
 fn walls(mut g: G) {
     for k in 0..5u32 {
         let arm = -4.35 + k.to_f32() * 2.175
@@ -62,6 +88,7 @@ fn walls(mut g: G) {
             }
         }
     }
+    if g.count[N_CSEG] > 0 { city_walls(mut g) }
     let cx = clamp(g.bx, g.dims[5], g.dims[7])
     let cy = clamp(g.by, g.dims[6], g.dims[8])
     if cx != g.bx || cy != g.by {
@@ -373,7 +400,8 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
         if n > 0.0 && harsh > 5.6 { anger(mut g, (min(harsh, 16.0) - 5.6) * DT * 1.5) }
         if g.left < 0.0 && g.free == 0 { anger(mut g, 0.8 * DT) }
         if off > 26.0 {
-            anger(mut g, 2.0 * DT)
+            // Protestan, pero perderse no termina el viaje.
+            if g.free == 0 && g.rage < 80.0 { anger(mut g, 1.2 * DT) }
             say(mut g, 0.0, 0.0, 0.0, 11, 1.0, false)
         }
         anger(mut g, -0.55 * DT)
@@ -491,6 +519,25 @@ pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.hud[20] = abs(side)
 }
 
+/// Devuelve el colectivo al recorrido, donde lo había dejado.
+@export("back")
+pub fn back(mut g: G) {
+    let p = trail(g, g.along)
+    g.bx = p.x
+    g.by = p.y
+    g.a = p.z
+    g.ca = cos(g.a)
+    g.sa = sin(g.a)
+    g.vx = 0.0
+    g.vy = 0.0
+    g.aw = 0.0
+    g.camx = g.bx
+    g.camy = g.by
+    g.cama = g.a
+    for i in 0..CARS { if g.cars[i].st != GONE && hypot(g.cars[i].x - g.bx, g.cars[i].y - g.by) < 14.0 { g.cars[i].st = GONE } }
+    look_around(mut g)
+}
+
 /// Opciones del viaje; se llama antes de `init`. `wet` 0 seco a 1 lluvia. `sens` multiplica la bronca y `hurry` el tiempo.
 /// `flow` es cuántos autos andan. `free` 1 es paseo: sin reloj y sin que te bajen. `calm` 1 no sacude la cámara.
 @export("options")
@@ -559,6 +606,8 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.vend = 999
     g.dodge = 999
     g.freeriders = 0
+    g.qr = 0
+    g.conv = 0
     g.hornt = 0.0
     g.ask[0] = -30.0
     for i in 0..CARS { g.shift[i] = 0.0 }

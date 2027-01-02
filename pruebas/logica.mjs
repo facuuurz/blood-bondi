@@ -13,7 +13,7 @@ const ramales = json('datos/recorridos.json');
 const dura = {}; let autosT = 0, parados = 0, nacidos = 0, feos = 0, peorParado = 0;
 for (const R of ramales) {
   const d = json(`datos/${R.mapa}.json`), b = gunzipSync(leer(`datos/${R.mapa}.bin.gz`)), I = new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
-  U.set(I.subarray(0, 64), 0); let p = 64; for (const [k] of MAPA) { if (k === 'skins') continue; const o = OF[k], c = d.tam[k][0] * o.w; U.set(I.subarray(p, p + c), o.p); p += c; }
+  U.set(I.subarray(0, 64), 0); let p = 64; for (const [k] of MAPA) { if (k === 'skins' || !d.tam[k]) continue; const o = OF[k], c = d.tam[k][0] * o.w; U.set(I.subarray(p, p + c), o.p); p += c; }
   for (const [m, M] of Object.entries(MODOS)) for (const moja of [0, 1]) {
     const su = armarSucesos(d, d.recorridos[R.i], { semilla: 777 + moja, noche: moja === 1, siempre: true }), rec = su.rec;
     F.set(rec.p, OF.route.p); U[32 + OF.route.i] = rec.p.length / 3; rec.paradas.forEach((q, i) => F.set([q.s, q.x, q.y, q.a], OF.halts.p + i * 4)); U[32 + OF.halts.i] = rec.paradas.length;

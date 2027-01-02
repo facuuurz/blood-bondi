@@ -1,5 +1,6 @@
 // Dibuja lo que pasa en la calle: muebles, obras, marchas, choques, bares y boliches. Qué hay y dónde lo decide sucesos.js.
 import * as T from './three.js';
+import { TramBondi } from './flota.js';
 import { subir, cuerpoDeSombra } from './fusion.js';
 const C = c => new T.Color(c), PI = Math.PI;
 /** Une piezas simples con color en los vértices. Cada una: geometría, color, posición y giro. */
@@ -47,7 +48,7 @@ export class Escena {
 
   /** Arma la escena de un viaje. `S` viene de armarSucesos. */
   poner(S, modelos) {
-    const M = this.mot; if (this.grupo) { M.sombras.baja(this.grupo); M.mapa.remove(this.grupo); this.grupo.traverse(o => { if (o.isMesh && !Object.values(this.g).includes(o.geometry)) { if (o.geometry !== this.gF) o.geometry.dispose(); if (!o.material.userData.fijo && ![this.mt, this.mZanja, this.mBrea, this.mPozo].includes(o.material)) { o.material.map?.dispose(); o.material.dispose(); } } }); } for (const R of this.R ?? []) { for (const l of R.niv) { for (const m of l) { M.mapa.remove(m); m.dispose?.(); } if (l.sombra) { M.sombras.l.delete(l.sombra); M.mapa.remove(l.sombra); } } const i = M.rodales.indexOf(R); if (i >= 0) M.rodales.splice(i, 1); }
+    const M = this.mot; if (this.grupo) { M.sombras.baja(this.grupo); M.mapa.remove(this.grupo); this.grupo.traverse(o => { if (o.isMesh && o.geometry !== this.tb?.g && !Object.values(this.g).includes(o.geometry)) { if (o.geometry !== this.gF) o.geometry.dispose(); if (o.userData.fijo && o.material.isShaderMaterial) { o.material.dispose(); return; } if (!o.material.userData.fijo && ![this.mt, this.mZanja, this.mBrea, this.mPozo].includes(o.material)) { o.material.map?.dispose(); o.material.dispose(); } } }); } for (const R of this.R ?? []) { for (const l of R.niv) { for (const m of l) { M.mapa.remove(m); m.dispose?.(); } if (l.sombra) { M.sombras.l.delete(l.sombra); M.mapa.remove(l.sombra); } } const i = M.rodales.indexOf(R); if (i >= 0) M.rodales.splice(i, 1); }
     this.S = S; this.grupo = new T.Group(); M.mapa.add(this.grupo); this.R = []; const por = new Map(), m4 = (x, y, z, a) => new T.Matrix4().makeRotationY(-a).setPosition(x, y, z); this.items = [];
     S.cosas.forEach((c, i) => { if (c.invisible) { this.items[i] = null; return; } const y = c.fijo || /mesa|silla/.test(c.k) ? .14 : 0, it = { x: c.x, z: c.y, y, m: m4(c.x, y, c.y, c.a), i, a: c.a }; this.items[i] = it; if (!por.has(c.k)) por.set(c.k, []); por.get(c.k).push(it); it.k = c.k; });
     for (const [k, l] of por) { const n = modelos[k] ?? this.nodo(k); if (!n) continue; const R = M.rodal([n], [k === 'diarios' || k === 'kiosco_flores' ? 240 : 135], l); this.R.push(R); for (const it of l) it.R = R; }
@@ -55,6 +56,7 @@ export class Escena {
     const som = { caños: this.mZanja, asfalto: this.mBrea, pozo: this.mPozo };
     for (const s of S.lista) { const q = s.zanja ?? s.brea ?? s.pozo; if (q) this.piso(som[s.zanja ? 'caños' : s.brea ? 'asfalto' : 'pozo'], q);
       for (const [x, y, a, w, k] of s.pancartas ?? []) { const t = LEMAS[(Math.abs(Math.round(x + y)) + k * 2) % LEMAS.length]; this.letrero('', w, .82, (c, W, H) => { c.fillStyle = ['#f6f1e2', '#1d4f91', '#b3212d'][k % 3]; c.fillRect(0, 0, W, H); c.fillStyle = k % 3 ? '#fff' : '#17181a'; letra(c, t, W / 2, H / 2 + 4, W * .92, H * .78); }, x, 2.52, y, a + PI, .05); for (const g of [-1, 1]) this.malla(this.geo('poste'), this.mt, x - Math.sin(a) * g * w / 2, 0, y + Math.cos(a) * g * w / 2); } }
+    for (const s of S.lista) if (s.tipo === 'trambondi') this.grupo.add((this.tb ??= new TramBondi(M)).armar(s.x, s.y, s.a));
     for (const q of S.telas ?? []) this.pasacalle(q);
     // Sombrillas, guirnaldas y mesas de los bares.
     const sb = [[], [], [], []], lu = []; for (const [n, b] of S.bares.entries()) { this.frente(b, n, false); const c = Math.cos(b.a), s = Math.sin(b.a); for (const [x, y, a, i] of b.mesas ?? []) if (i % 2 === 0) sb[n % 4].push({ x: x + c * .0, z: y, m: m4(x - s * .9, .14, y + c * .9, a) }); for (let i = 0; i <= 16; i++) { const t = i / 16 - .5, l = t * b.w, f = .25 + 2.6 * (i % 2); lu.push([b.x + c * f - s * l, 2.95 - .35 * (1 - Math.abs(t) * 2) * .6, b.y + s * f + c * l]); } }
