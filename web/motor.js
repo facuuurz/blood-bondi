@@ -158,25 +158,35 @@ export class Motor {
     this.cielos = { dia: { sol: cielos.dia.sol_direccion_three }, noche: { sol: [cielos.noche.luna_direccion[0], cielos.noche.luna_direccion[2], cielos.noche.luna_direccion[1]] } };
     this.fach = fj; this.suelos = Object.fromEntries(sj.map(s => [s.nombre, s]));
     const nombres = this.capaSuelo = Object.keys(this.suelos), L = q.tex;
-    const P = [];
+    // En un teléfono se carga de a una cosa por vez: todo junto pasa el límite de memoria y el navegador cierra la página.
+    const lista = [], pone = f => lista.push(f); if (q.maxT) this.r.capabilities.maxTextureSize = q.maxT;
     fj.forEach(f => { f.color ??= f.archivo; f.mascara ??= f.mascara_vidrio; });
     const ruta = (f, k) => f[k] ? D + (f[k].includes('/') ? f[k] : 'fachadas/' + f[k]) : null;
-    P.push(capas(fj.map(f => ruta(f, 'color')), L, true, tic, fj.map(f => ruta(f, 'mascara'))).then(t => this.tF = t), capas(fj.map(f => ruta(f, 'normal')), L / 2, false, tic).then(t => this.tFn = t), capas(fj.map(f => ruta(f, 'noche')), L / 2, true, tic).then(t => this.tFe = t));
-    P.push(capas(nombres.map(n => D + this.suelos[n].color), L, true, tic).then(t => this.tS = t), capas(nombres.map(n => D + this.suelos[n].nra), L / 2, false, tic).then(t => this.tSn = t));
+    pone(() => capas(fj.map(f => ruta(f, 'color')), L, true, tic, fj.map(f => ruta(f, 'mascara'))).then(t => this.tF = t)); pone(() => capas(fj.map(f => ruta(f, 'normal')), L / 2, false, tic).then(t => this.tFn = t)); pone(() => capas(fj.map(f => ruta(f, 'noche')), L / 2, true, tic).then(t => this.tFe = t));
+    pone(() => capas(nombres.map(n => D + this.suelos[n].color), L, true, tic).then(t => this.tS = t)); pone(() => capas(nombres.map(n => D + this.suelos[n].nra), L / 2, false, tic).then(t => this.tSn = t));
     const tl = new T.TextureLoader(), tex = (f, srgb, rep) => tl.loadAsync(D + f).then(t => { if (srgb) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; tic(); return t; });
-    P.push(tex('ruido.webp', false, true).then(t => this.tR = t), tex('agua_normal.webp', false, true).then(t => this.tA = t), tex('carteles.webp', true).then(t => this.tC = t).catch(() => this.tC = new T.Texture()), tex('calcos.webp', true).then(t => this.tK = t).catch(() => { }));
+    pone(() => tex('ruido.webp', false, true).then(t => this.tR = t)); pone(() => tex('agua_normal.webp', false, true).then(t => this.tA = t)); pone(() => tex('carteles.webp', true).then(t => this.tC = t).catch(() => this.tC = new T.Texture())); pone(() => tex('calcos.webp', true).then(t => this.tK = t).catch(() => { }));
     this.cartelesJ = cj; this.calcosJ = kj;
-    P.push(glb('colectivo.glb').then(g => this.gBus = g), glb('autos.glb').then(g => this.gAutos = g), glb('arboles.glb').then(g => this.gArb = g), glb('mobiliario.glb').then(g => this.gMob = g), glb('hitos.glb').then(g => this.gHit = g));
-    P.push(this.cargarGente(D).then(tic));
+    pone(() => glb('colectivo.glb').then(g => this.gBus = g)); pone(() => glb('autos.glb').then(g => this.gAutos = g)); pone(() => glb('arboles.glb').then(g => this.gArb = g)); pone(() => glb('mobiliario.glb').then(g => this.gMob = g)); pone(() => glb('hitos.glb').then(g => this.gHit = g));
+    pone(() => this.cargarGente(D).then(tic));
     const pm = new T.PMREMGenerator(this.r), hd = new T.HDRLoader();
     const hdr = async f => { const x = hd.parse(await bajar(D + f)), t = new T.DataTexture(x.data, x.width, x.height, T.RGBAFormat, x.type); t.colorSpace = T.LinearSRGBColorSpace; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; t.mapping = T.EquirectangularReflectionMapping; tic(); return t; };
-    P.push(hdr('cielo_dia.hdr').then(t => { this.envD = pm.fromEquirectangular(t).texture; this.fonD = t; }), hdr('cielo_noche.hdr').then(t => { this.envN = pm.fromEquirectangular(t).texture; this.fonN = t; }));
-    P.push(tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
-    P.push(tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
-    await Promise.all(P); pm.dispose();
+    pone(() => hdr('cielo_dia.hdr').then(t => { this.envD = pm.fromEquirectangular(t).texture; this.fonD = t; })); pone(() => hdr('cielo_noche.hdr').then(t => { this.envN = pm.fromEquirectangular(t).texture; this.fonN = t; }));
+    pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
+    pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
+    if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
     this.materiales(); this.armarBus(); this.armarAutos(); this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR;
   }
+
+  /** Una vez que están en la placa, las copias en memoria sobran. */
+  soltar() {
+    const G = new Map(), suma = t => { if (!t?.isTexture || !t.source) return; if (!G.has(t.source)) G.set(t.source, new Set()); G.get(t.source).add(t); }, mira = o => o?.traverse?.(x => { for (const m of [].concat(x.material ?? [])) { for (const k in m) suma(m[k]); } });
+    [this.esc, this.gBus, this.gAutos, this.gArb, this.gMob, this.gHit].forEach(mira); for (const k in this) suma(this[k]); for (const k in this.u) suma(this.u[k]?.value);
+    for (const [s, l] of G) { const d = s.data; if (!d || ![...l].every(t => this.r.properties.get(t).__webglTexture)) continue; if (d instanceof ImageBitmap) { s.data = { width: d.width, height: d.height }; d.close(); } else if (d instanceof HTMLImageElement) s.data = { width: d.naturalWidth, height: d.naturalHeight }; else if ([this.tF, this.tFn, this.tFe, this.tS, this.tSn].some(t => t?.source === s)) s.data = { data: null, width: d.width, height: d.height, depth: d.depth }; }
+  }
+  /** Edificios y suelos quedan solo en la placa. Lo demás no: los monumentos y muebles se vuelven a usar al cambiar de barrio. */
+  aliviar(de = this.mapa) { const suelos = new Set(Object.values(this.ms ?? {})), suelta = function () { this.array = new this.array.constructor(0); }; de.traverse(o => { if (o.material !== this.matCiudad && !suelos.has(o.material)) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a?.isBufferAttribute && a.usage === T.StaticDrawUsage && a.array.length > 3000) a.onUpload(suelta); }); }
 
   materiales() {
     const S = this.capaSuelo, idx = n => Math.max(0, S.indexOf(n)), met = S.map(n => this.suelos[n].metros ?? this.suelos[n] ?? 2);
@@ -364,11 +374,16 @@ export class Motor {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const o = new T.Mesh(g, m.cordon); o.receiveShadow = true; this.mapa.add(o); this.pisos.push(o); }
     for (const am of [0, 1]) { const p = [], n = []; for (const q of d.marcas) { if ((q.t === 1) !== !!am) continue; const v = q.p; for (const k of [0, 1, 2, 0, 2, 3]) { p.push(v[k * 2], .012, v[k * 2 + 1]); n.push(0, 1, 0); } } if (!p.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); const mt = am ? m.amarilla : m.blanca; mt.side = T.DoubleSide; const o = new T.Mesh(g, mt); o.receiveShadow = true; this.mapa.add(o); this.pisos.push(o); }
     // Edificios, por sector.
-    this.sect = []; for (const s of d.sectores) { const v = levantar(s[0], s[1]); if (!v.n) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; o.cx = (s[2] + s[4]) / 2; o.cz = (s[3] + s[5]) / 2; this.mapa.add(o); this.sect.push(o); }
+    // En la compu se levanta toda la ciudad; en el teléfono, solo las cuadras cercanas, a medida que se avanza.
+    this.levantar = levantar; this.sect = d.sectores.map(s => ({ s, cx: (s[2] + s[4]) / 2, cz: (s[3] + s[5]) / 2, o: null })); if (!this.q.deAUno) this.sect.forEach(q => this.alzar(q));
     this.negocios(d); this.calcos(d); this.poblar(d); this.fijar();
   }
 
   /** Ubica lo que no se mueve. Hay que llamarla cada vez que se agrega algo al mapa. */
+  /** Construye los edificios de un sector. */
+  alzar(q) { const s = q.s, v = this.levantar(s[0], s[1]); if (!v.n) { q.vacio = true; return; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; q.o = o; this.mapa.add(o); if (this.q.deAUno) this.aliviar(o); }
+  /** Muestra los sectores cercanos. `todo` los levanta juntos, para el arranque o un salto de cámara. */
+  cuadras(px, pz, todo) { const r = this.q.ver + 90, pide = this.q.deAUno; let mejor = null, dm = 1e9; for (const q of this.sect ?? []) { const d = Math.hypot(q.cx - px, q.cz - pz); if (!q.o && pide && !q.vacio && d < r + 60) { if (todo) this.alzar(q); else if (d < dm) { dm = d; mejor = q; } } if (!q.o) continue; if (pide && d > r + 260) { this.mapa.remove(q.o); q.o.geometry.dispose(); q.o = null; } else q.o.visible = d < r; } if (mejor) this.alzar(mejor); }
   fijar() { T.Group.prototype.updateMatrixWorld.call(this.mapa, true); }
 
   /** Un resplandor en cada luz prendida, para que el semáforo se lea de lejos y de día. */
@@ -479,7 +494,7 @@ export class Motor {
     if (e.lamp && this.semR) { const R = this.semR, c = this.colSem ??= [new T.Color(9, .12, .06), new T.Color(8, 3.6, .1), new T.Color(.1, 8, 1.9)], of = this.colOf ??= new T.Color(.02, .02, .02); this.prender(e.lamp); for (const m of R.niv[0]) { if (m.luz < 0) continue; for (let i = 0; i < R.cerca.length && i < m.max; i++) { const s = e.lamp[R.items[R.cerca[i]].i]; m.setColorAt(i, (m.luz === 0 ? s === 0 : m.luz === 1 ? s === 1 : s === 2) ? c[m.luz] : of); } m.instanceColor.needsUpdate = true; } }
     // Un grupo por cuadro: así el trabajo se reparte y no hay un tirón cada tanto.
     if (e.salto || this.repartido !== this.rodales) { for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z); this.repartido = this.rodales; } else if (this.rodales.length) this.repartir(this.rodales[this.cuadros % this.rodales.length], cam.position.x, cam.position.z);
-    for (const s of this.sect ?? []) s.visible = Math.hypot(s.cx - cam.position.x, s.cz - cam.position.z) < this.q.ver + 90;
+    this.cuadras(cam.position.x, cam.position.z, e.salto);
     if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); const chico = []; for (const R of this.rodales) for (const l of R.niv) if (l.sombra) for (const m of l) if (m.visible) { m.visible = false; chico.push(m); } const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; for (const m of chico) m.visible = true; }
     this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.

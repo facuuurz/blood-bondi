@@ -20,8 +20,10 @@ export function poner(k, v) { A[k] = v; guardar('ajustes', A); oyen.forEach(f =>
 export function deFabrica() { const i = A.idioma; Object.assign(A, structuredClone(FABRICA), { idioma: i }); try { localStorage.removeItem(LS + 'calidad'); } catch { } guardar('ajustes', A); oyen.forEach(f => f('*')); }
 
 /** Lo que cambia respecto de la calidad elegida, en el formato de CALIDADES de motor.js. */
+/** En los teléfonos, texturas más chicas y carga de a una. Si la vez anterior no llegó a abrir, todavía más liviano. */
+export const MOVIL = dedo; const justo = dedo && leer('abriendo', 0) > 0;
 export function extras() {
-  const e = {}; if (A.sombras !== 'auto') Object.assign(e, { bajas: { sombra: 1024, casc: 2, lejos: 90 }, medias: { sombra: 2048, casc: 3, lejos: 190 }, altas: { sombra: 4096, casc: 3, lejos: 300 } }[A.sombras]);
+  const e = dedo ? { deAUno: true, maxT: justo ? 512 : 768, ...(justo ? { tex: 256, sombra: 512, lejos: 70, ver: 260, espejo: 4 } : {}) } : {}; if (A.sombras !== 'auto') Object.assign(e, { bajas: { sombra: 1024, casc: 2, lejos: 90 }, medias: { sombra: 2048, casc: 3, lejos: 190 }, altas: { sombra: 4096, casc: 3, lejos: 300 } }[A.sombras]);
   if (A.reflejos !== 'auto') e.reflejos = { no: 0, medios: 2.5, altos: 1.25 }[A.reflejos]; if (A.oclusion !== 'auto') e.gtao = A.oclusion === 'si'; if (A.resplandor !== 'auto') e.bloom = A.resplandor === 'si';
   if (A.distancia !== 'auto') e.ver = { corta: 380, media: 750, larga: 1500 }[A.distancia]; return e;
 }

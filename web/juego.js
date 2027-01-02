@@ -3,7 +3,7 @@ import { bajar } from './bajar.js';
 import { Motor, CALIDADES } from './motor.js';
 import { armarGente } from './gente.js';
 import { MAPA, OF, MODOS } from './memoria.js';
-import { A, FABRICA, poner, alCambiar, deFabrica, extras, leer, guardar } from './ajustes.js';
+import { A, FABRICA, poner, alCambiar, deFabrica, extras, leer, guardar, MOVIL } from './ajustes.js';
 import { t, traducir, frases, queja, num } from './textos.js';
 import * as S from './sonido.js';
 import { enchufar, leerMandos, joystick, mirada, soltar, temblar, nombreTecla, pedirInclinacion, conPad } from './controles.js';
@@ -135,7 +135,7 @@ function ponerMapa(n) {
   // Tabla de fachadas para que Blood sepa qué textura va en cada pared.
   const K = OF.skins, T0 = { alta: 0, baja: 1, medianera: 2 }; mot.fach.forEach((f, i) => { const q = K.p + i * 8; U[q] = T0[f.tipo] ?? 0; U[q + 1] = (f.estilos ?? []).reduce((a, e) => a | 1 << e, 0); F[q + 2] = f.ancho_m; F[q + 3] = f.alto_m; F[q + 4] = f.pisos || 1; F[q + 5] = f.vanos || 4; U[q + 6] = f.tenible ? 1 : 0; }); U[32 + K.i] = mot.fach.length;
   ponerLuz(d); d.trazos ??= trazos(I, d); d.frentes ??= frentes(I, d); d.ejes ??= ejes(I, d);
-  mot.ponerMapa(d, (a, b) => { const nv = E.build(G, a, b); vistas(); const w = OF.v.p, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Int8Array(nv * 3), capa = new Float32Array(nv), tinte = new Uint8Array(nv * 4), by = new Uint8Array(mem.buffer, G), sb = new Int8Array(mem.buffer, G); for (let i = 0; i < nv; i++) { const q = w + i * 7, z = q * 4; pos[i * 3] = F[q]; pos[i * 3 + 1] = F[q + 1]; pos[i * 3 + 2] = F[q + 2]; nor[i * 3] = sb[z + 12]; nor[i * 3 + 1] = sb[z + 13]; nor[i * 3 + 2] = sb[z + 14]; capa[i] = by[z + 15]; tinte.set(by.subarray(z + 16, z + 20), i * 4); uv[i * 2] = F[q + 5]; uv[i * 2 + 1] = F[q + 6]; } return { n: nv, pos, uv, nor, capa, tinte }; }); puesto = n;
+  mot.ponerMapa(d, (a, b) => { const nv = E.build(G, a, b); vistas(); const w = OF.v.p, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Int8Array(nv * 3), capa = new Float32Array(nv), tinte = new Uint8Array(nv * 4), by = new Uint8Array(mem.buffer, G), sb = new Int8Array(mem.buffer, G); for (let i = 0; i < nv; i++) { const q = w + i * 7, z = q * 4; pos[i * 3] = F[q]; pos[i * 3 + 1] = F[q + 1]; pos[i * 3 + 2] = F[q + 2]; nor[i * 3] = sb[z + 12]; nor[i * 3 + 1] = sb[z + 13]; nor[i * 3 + 2] = sb[z + 14]; capa[i] = by[z + 15]; tinte.set(by.subarray(z + 16, z + 20), i * 4); uv[i * 2] = F[q + 5]; uv[i * 2 + 1] = F[q + 6]; } return { n: nv, pos, uv, nor, capa, tinte }; }); mot.aliviar(); puesto = n;
 }
 const desdeBin = (I, d) => { const N = d.tam, off = k => { let p = 64; for (const [q] of MAPA) { if (q === k) return p; p += N[q][0] * OF[q].w; } }; return [off, new Float32Array(d.bin), N]; };
 function trazos(I, d) { const [off, f, N] = desdeBin(I, d), e = off('edges'), c = off('epts'), l = []; for (let i = 0; i < N.edges[0]; i++) { const q = e + i * 10, a = I[q + 2], n = I[q + 3], P = new Path2D; for (let k = 0; k < n; k++) P.lineTo(f[c + (a + k) * 3], f[c + (a + k) * 3 + 1]); const m = c + (a + (n >> 1)) * 3; l.push({ t: P, w: f[q + 5], x: f[m], y: f[m + 1], r: f[q + 4] }); } return l; }
@@ -343,13 +343,13 @@ async function calentar() {
 function fallo(x) { $('carga').hidden = false; $('menu').hidden = true; $('inicio').hidden = false; $('hud').hidden = $('prep').hidden = true; $('cargaT').textContent = x; $('riel').hidden = true; $('reintentar').hidden = false; } $('reintentar').onclick = () => location.reload();
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); parado = true; S.dormir(true); document.querySelectorAll('dialog[open]').forEach(d => d.close()); fallo(t('perdio')); });
 async function abrir() {
-  aplicar(); try {
+  aplicar(); if (MOVIL) { guardar('abriendo', 1); addEventListener('pagehide', () => guardar('abriendo', 0)); } try {
     const pr = new URLSearchParams(location.search).get('calidad'), q = CALIDADES[pr] ? pr : CALIDADES[A.calidad] ? A.calidad : 'media'; if (CALIDADES[pr]) A.calidad = pr; if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL');
     const T = await import('./three.js'); mot = new Motor(cv, q, extras()); mot.T = T; const bytes = await bajar('bondi.wasm');
     E = (await WebAssembly.instantiate(bytes, {})).instance.exports; E.__wasm_call_ctors?.(); mem = E.memory; const Z = E.size(); G = E.blood_alloc(Z, 16) >>> 0; new Uint8Array(mem.buffer, G, Z).fill(0);
     const total = 104; let hechos = 0; const av = () => { hechos++; $('barra').style.transform = `scaleX(${Math.min(.97, hechos / total)})`; }; await Promise.race([Promise.all([document.fonts.load('400 40px Chango', 'BONDI'), document.fonts.load('800 40px Archivo', 'Av.')]), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
     const [, , lista] = await Promise.all([mot.cargar(av), traerMapa('centro').then(av), fetch('datos/recorridos.json').then(r => r.json())]); abrir.pasos = hechos; RAMALES = lista; mot.componer(); talle(); mot.librea(Pr.libreaDe(Pr.P.librea));
-    await empezar(0, 0); aplicar(); await calentar(); $('menu').hidden = false; $('carga').hidden = true; listo = true; antes = performance.now(); requestAnimationFrame(cuadro);
+    await empezar(0, 0); aplicar(); await calentar(); mot.soltar(); setTimeout(() => guardar('abriendo', 0), 12000); $('menu').hidden = false; $('carga').hidden = true; listo = true; antes = performance.now(); requestAnimationFrame(cuadro);
     if (esPrograma(placa()) && !navigator.webdriver) tostada(t('sinPlaca'), 14000);
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active?.postMessage({ tipo: 'guardar', urls: [...new Set([...performance.getEntriesByType('resource').map(x => x.name).filter(u => u.startsWith(location.origin) && /\/(datos|fuentes)\//.test(u)), ...['json', 'bin.gz'].map(x => new URL(`datos/almagro.${x}`, location.href).href), new URL('datos/almagro_luz.webp', location.href).href])] })).catch(() => { });
   } catch (e) { console.error(e); fallo(t(/WebGL/.test(e.message) ? 'noGl' : 'noCarga')); }
