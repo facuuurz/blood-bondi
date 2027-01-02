@@ -64,6 +64,9 @@ svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;str
 #flechasT{left:var(--iz);display:none;gap:10px}
 #flechasT .pedal{background:var(--azul);height:104px}
 .t-botones #flechasT{display:flex}
+#bocinaT{right:calc(var(--de) + 88px);bottom:calc(var(--ab) + 116px);height:50px;background:var(--oro);color:var(--tinta);display:grid;place-content:center;justify-items:center;gap:1px;font-size:.8rem;text-shadow:none}#bocinaT .ic{width:25px;height:25px}
+.touch #bBoc{display:none}
+.zurdo #bocinaT{right:auto;left:calc(var(--iz) + 88px)}
 .t-botones #volante,.t-inclinar #volante{display:none}
 .zurdo #gas{right:auto;left:var(--iz)}.zurdo #freno{right:auto;left:calc(var(--iz) + 88px)}.zurdo #volante,.zurdo #flechasT{left:auto;right:var(--de)}
 @media (max-width:620px){#map{width:88px;height:118px}.izq{gap:6px;max-width:calc(100vw - 88px - 2.6rem - var(--iz) - var(--de))}.cartel b{font-size:1.1rem}.cartel{padding:6px 11px 7px}.chips>div{padding:2px 8px;font-size:.88rem}.touch #velo{bottom:calc(var(--ab) + 172px)}#evento{font-size:1.25rem}}
@@ -245,3 +248,4 @@ dialog[open]{animation:abre .22s ease-out}dialog[open]::backdrop{animation:vela 
 .contraste #inicio{background:#000c}
 .contraste #evento{background:#000;padding:4px 14px;border-radius:10px;text-shadow:none}
 .contraste .fila{border-color:#000}
+@media (max-height:520px){#bocinaT{bottom:calc(var(--ab) + 104px);height:46px}}
