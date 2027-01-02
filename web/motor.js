@@ -56,6 +56,8 @@ float farol(vec3 n){ vec4 L=texture2D(uLuz,(vWP.xz+n.xz*1.2-uLuzR.xy)/uLuzR.zw);
 vec2 hash2(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 `;
 
+/** Si un punto de la imagen sale inválido, el resplandor lo estira y tapa media pantalla con un rectángulo negro. Acá se descarta antes, mirando los bits. */
+const limpiar = b => { const m = b.materialHighPassFilter, a = m.fragmentShader, s = a.replace(/vec4 texel = texture2D\( ?tDiffuse, ?vUv ?\);/, 'vec4 texel = texture2D(tDiffuse, vUv); { uvec3 e_ = floatBitsToUint(texel.rgb) & 0x7f800000u; if (any(equal(e_, uvec3(0x7f800000u)))) texel = vec4(0.); texel = clamp(texel, 0., 400.); }'); if (s === a) console.warn('resplandor sin filtro'); m.fragmentShader = s; return b; };
 export class Motor {
   constructor(cv, calidad, extra = {}) {
     this.cv = cv; this.nivel = calidad; this.q = { ...CALIDADES[calidad], ...extra }; this.reloj = 0; this.cuadros = 0;
@@ -141,7 +143,7 @@ export class Motor {
     const rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: q.msaa });
     const c = this.comp = new T.EffectComposer(this.r, rt); c.setPixelRatio(1); c.setSize(w, h); c.addPass(new T.RenderPass(this.esc, this.cam));
     if (q.gtao) { const g = this.ao = new T.GTAOPass(this.esc, this.cam, w >> 1, h >> 1); g.output = T.GTAOPass.OUTPUT.Default; g.blendIntensity = .85; const ov = g._overrideVisibility; if (ov) g._overrideVisibility = () => { ov.call(g); for (const o of [this.flechas, this.domo, this.clima?.gotas, this.clima?.salpica, this.clima?.haz, this.clima?.halos, this.clima?.huellas]) if (o?.visible) { o.visible = false; g._visibilityCache.push(o); } }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
-    this.bloom = null; if (q.bloom) { this.bloom = new T.UnrealBloomPass(new T.Vector2(w >> 1, h >> 1), .2, .5, 1); c.addPass(this.bloom); }
+    this.bloom = null; if (q.bloom) { this.bloom = limpiar(new T.UnrealBloomPass(new T.Vector2(w >> 1, h >> 1), .2, .5, 1)); c.addPass(this.bloom); }
     this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, s: { value: .9 }, n: { value: 0 }, gr: { value: 0 }, px: { value: new T.Vector2(.001, .001) }, t: this.u.uT }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g; uniform float s,n,gr,t; uniform vec2 px; varying vec2 u; vec3 T(vec2 o){ return max(texture2D(tDiffuse,u+o*px).rgb,0.); } void main(){ vec3 c=T(vec2(0.)); if(n>0.){ vec3 a=T(vec2(0.,1.)),b=T(vec2(0.,-1.)),e=T(vec2(1.,0.)),f=T(vec2(-1.,0.)); vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*n*1.6,lo*.92,hi*1.08); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c=c*mix(.90,1.06,smoothstep(.02,.5,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; float gn=fract(sin(dot(floor(u/px),vec2(12.9898,78.233))+fract(t)*91.7)*43758.5453)-.5; c*=1.+gn*.045*gr; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
     c.addPass(new T.OutputPass()); if (!q.msaa) c.addPass(new T.SMAAPass(w, h));
   }

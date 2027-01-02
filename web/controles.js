@@ -18,7 +18,7 @@ export function enchufar(acciones, activo) {
     for (const k of ['bocina', 'camara', 'radio', 'sonido', 'foto', 'pausa', 'si', 'no']) if (es(k, c)) { e.preventDefault(); if (!e.repeat) acc[k]?.(); return; }
   });
   addEventListener('keyup', e => { apretadas.delete(e.code); if (es('bocina', e.code)) acc.suelta?.(); });
-  addEventListener('blur', soltar); addEventListener('contextmenu', e => { if (!e.target.closest?.('a,pre')) e.preventDefault(); });
+  addEventListener('blur', soltar); for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false }); addEventListener('contextmenu', e => { if (!e.target.closest?.('a,pre')) e.preventDefault(); });
   const tactil = () => document.body.classList.add('touch'); if (matchMedia('(pointer:coarse)').matches) tactil(); addEventListener('pointerdown', e => { if (e.pointerType === 'touch') tactil(); }, true);
   // Volante: se arrastra de costado desde donde se apoya el dedo.
   const v = $('volante'); let id = null, x0 = 0; v.addEventListener('pointerdown', e => { id = e.pointerId; x0 = e.clientX; try { v.setPointerCapture(id); } catch { } e.preventDefault(); }); v.addEventListener('pointermove', e => { if (e.pointerId === id) toque.s = lim((e.clientX - x0) / 62 * A.sensibilidad); }); for (const q of ['pointerup', 'pointercancel']) v.addEventListener(q, e => { if (e.pointerId === id) { id = null; toque.s = 0; } });
