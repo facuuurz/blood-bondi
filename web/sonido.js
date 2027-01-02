@@ -80,8 +80,7 @@ export async function decir(x, { primero = false, grita = false, quien = 0, pan 
   s.connect(g); if (lejos) { const e = ac.createBiquadFilter(); e.type = 'lowpass'; e.frequency.value = Math.max(1400, 9000 - lejos * 190); g.connect(e); const p = ac.createStereoPanner?.(); if (p) { p.pan.value = pan; e.connect(p); p.connect(canal.voces); } else e.connect(canal.voces); } else g.connect(canal.voces); s.start(); const d = b.duration / s.playbackRate.value; hablando.push({ s, fin: t + d }); bajaRadio = t + d;
 }
 let bajaRadio = 0;
-/** Baja las frases de a poco mientras se juega, para que la primera vez no lleguen tarde. */
-export async function precargar(l) { if (navigator.connection?.saveData) return; for (const x of l) for (const g of GRABADAS[huella(x)] ? ['x'] : TANDAS > 1 ? ['f', 'm', 'f2', 'm2'] : ['f', 'm']) { if (!vivo2) return; try { await fetch(`voces/${g}/${huella(x)}.mp3`, { priority: 'low' }).then(r => r.arrayBuffer()); } catch { } await new Promise(r => setTimeout(r, 40)); } } const vivo2 = true;
+// Las voces se bajan solo cuando hacen falta (`traer`). No precargarlas todas: son más de mil archivos y cada uno cuenta como un pedido en Vercel.
 
 // ── Lo que se oye en la calle ──
 let esc = null, tEsc = 0, golpe = 0;
