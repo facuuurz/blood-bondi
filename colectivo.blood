@@ -606,6 +606,8 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.vend = 999
     g.dodge = 999
     g.freeriders = 0
+    g.qr = 0
+    g.conv = 0
     g.hornt = 0.0
     g.ask[0] = -30.0
     for i in 0..CARS { g.shift[i] = 0.0 }

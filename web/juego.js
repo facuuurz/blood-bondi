@@ -108,8 +108,8 @@ function luzEnPantalla(h, l) {
   if (viejoT.luzG !== l[0]) { viejoT.luzG = l[0]; e.className = 'luz ' + l[0]; } pon('luzT', t(k)); pon('luzS', `${Math.round(h[110] / 5) * 5} m · ${s} s`);
 }
 /** Alguien subió sin pagar: el chofer decide. */
-function colado(h) { const e = $('colado'), va = h[120] > 0; if (e.hidden === va) { e.hidden = !va; if (va) { S.festejo('tic'); lector(t('coladoT')); } } if (va) $('cBarra').style.transform = `scaleX(${Math.min(1, h[121] / 11)})`; }
-const decidir = v => { if (jugando && hud()[120] > 0) { const q = hud()[122]; E.fare(G, v);
+let qrAnt = 0; function colado(h) { const e = $('colado'), q = h[128] | 0, va = h[120] > 0 && q !== 2; if (va && viejoT.colK !== (q ? 1 : 0)) { viejoT.colK = q ? 1 : 0; const [p, a, b] = q ? ['qrT', 'qrPasa', 'qrOtra'] : ['coladoT', 'dejar', 'bajar']; e.querySelector('p').textContent = t(p); $('cSi').firstElementChild.textContent = t(a); $('cNo').firstElementChild.textContent = t(b); nCajas = 0; } if (h[131] !== qrAnt) { if (h[131] > qrAnt) avisar(t('qr' + h[129]), 2800); qrAnt = h[131]; } if (e.hidden === va) { e.hidden = !va; if (va) { S.festejo('tic'); lector(t(q ? 'qrT' : 'coladoT')); } } if (va) $('cBarra').style.transform = `scaleX(${Math.min(1, h[121] / (q ? 14 : 11))})`; }
+const decidir = v => { if (jugando && hud()[128] > 0) { if (hud()[128] === 1) { E.fare(G, v); if (!v) avisar(t('qrPrueba'), 3600); } return; } if (jugando && hud()[120] > 0) { const q = hud()[122]; E.fare(G, v);
   // El que se queda abajo se despacha otra vez desde la vereda.
   if (!v) setTimeout(() => { if (!jugando) return; const h = hud(); let b = -1; for (let k = 0; k < 6; k++) if (h[44 + k * 8] === 21) b = 40 + k * 8; if (b > 0 && Math.hypot(h[b] - h[31], h[b + 1] - h[32]) < 40) E.remark(G, 21, h[b], h[b + 1], 2.3, 0, q); }, 2900); avisar(t(v ? 'coladoSi' : 'coladoNo'), 1600); } };
 $('cSi').onclick = e => { decidir(1); e.currentTarget.blur(); }; $('cNo').onclick = e => { decidir(0); e.currentTarget.blur(); };
@@ -119,6 +119,10 @@ let suc = { lista: [], gente: [], fiestas: [], bares: [] }, tCanto = 0, tCom = 0
 const COMENTA = { pozo: 12, caños: 12, asfalto: 12, marcha: 13, choque: 14, moto: 14, pelea: 15 };
 /** El pasaje comenta lo que ve y la calle hace su ruido. */
 let tSalu = 4, saludos = 0; function calleViva(h, dt) {
+  // Control de horario: el reloj corre desde que arrancás. Se llega a tiempo manejando fino o salteando alguna parada.
+  const C = suc.control; if (C && viaje.modo !== 'paseo' && h[0] === 1) { C.t ??= ((C.s - rec.paradas[0].s + 42) / 5.4 + C.m * 14) * MODOS[viaje.modo].tiempo * .84; if (!C.dicho) { C.dicho = 1; setTimeout(() => jugando && avisar(t('ctrlIni', { p: C.n }), 5200), 11000); } if (!C.fin) { C.t -= dt; const falta = C.s - h[93], va = falta / Math.max(C.t, 1) > 7.5; pon('reControl', (C.t < 0 ? '−' : '') + mmss(Math.abs(C.t))); $('cControl').classList.toggle('mal', va); if (va && !C.justo && C.t > 12 && falta < 700) { C.justo = 1; avisar(t('ctrlJusto'), 4600); } if (falta <= 0) { C.fin = 1; const ok = C.t >= 0; E.prize(G, ok ? 500 : 0, ok ? -12 : 7); avisar(t(ok ? 'ctrlBien' : 'ctrlMal', { s: mmss(Math.abs(C.t)) }), 4600); S.festejo(ok ? 1 : 'tic'); } } } const verC = !!C && !C.fin && viaje.modo !== 'paseo'; if ($('cControl').hidden === verC) { $('cControl').hidden = !verC; nCajas = 0; }
+  // No pasa ninguno y de golpe vienen cinco.
+  if (!suc.cinco) suc.cinco = { s: suc.siempreCinco ? 120 : Math.random() < .5 ? rec.p.at(-1) * (.25 + Math.random() * .45) : 1e9 }; const V = suc.cinco; if (!V.ya && h[93] > V.s && h[21] < 12 && !h[33]) { V.ya = 1; E.convoy(G, 5); } if (V.ya && !V.dicho && h[130] >= 2) { V.dicho = 1; avisar(t('cinco'), 5200); S.saludo(); setTimeout(() => S.saludo(), 1300); }
   tCanto -= dt; tCom -= dt; for (const s of suc.lista) {
     const ds = s.s - h[93], d = Math.hypot(s.x - h[31], s.y - h[32]); if (s.corta && !s.aviso && ds < 150 && ds > -40) { s.aviso = 1; avisar(t(s.tipo === 'marcha' ? 'desvioMarcha' : 'desvioObra') + (s.salteadas.length ? ' ' + t('desvioParada', { p: s.salteadas.join(', ') }) : ''), 6500); setTimeout(() => jugando && E.remark(G, 26, 0, 0, 0, 1, 0), 2600); }
     if (s.tipo === 'trambondi') { if (!s.dicho && d < 46) { s.dicho = 1; avisar(t('tramFuego'), 5200); if (Pr.logro('trambondi')) setTimeout(() => jugando && tostada(t('nuevoL', { x: t('a_trambondi') })), 2200); } continue; }

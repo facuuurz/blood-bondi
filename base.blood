@@ -290,6 +290,11 @@ pub struct G {
     nearp: u32
     np: [u32; 400]
     shift: [f32; 150]
+    // El del QR: 1 espera que el chofer decida, 2 está probando otra vez.
+    qr: u32
+    // Colectivos de la 1010 que faltan aparecer en fila.
+    conv: u32
+    convt: f32
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.

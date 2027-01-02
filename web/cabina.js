@@ -58,7 +58,7 @@ export class Cabina {
 
   /** `h` es el tablero de Blood. Las manos siguen el aro un poco y después lo dejan correr. */
   cuadro(h, vista, dt, manos) {
-    const ve = vista === 0; this.g.visible = vista !== 1 || this.mot.nivel !== 'baja'; if (this.aspas) this.aspas.rotation.x += dt * 21; for (const b of this.brazos) b.a.visible = ve && manos; if (!ve || !manos) return;
+    const ve = vista === 0; this.g.visible = ve; if (this.aspas) this.aspas.rotation.x += dt * 21; for (const b of this.brazos) b.a.visible = ve && manos; if (!ve || !manos) return;
     const vo = this.mot.nb.volante, giro = h[37] * 4.2, R = .2385 * 1.16, W = this.w ??= V(0, 0, 0), q = this.q ??= new T.Quaternion(), e = this.e ??= V(0, 0, 0), ej = this.ej ??= V(0, 0, 0);
     // En las paradas la derecha va a la palanca; con la puerta quieta vuelve al volante.
     const cambio = Math.max(Math.min(1, h[90] * 1.6), 0), k = Math.min(1, dt * 7);

@@ -425,7 +425,99 @@ fn resume(mut g: G, i: u32) {
     g.cars[i] = c
 }
 
+/// Cinco de la misma línea, todos juntos: entran de a uno por atrás, por el carril de al lado.
+@export("convoy")
+pub fn convoy(mut g: G, n: u32) {
+    g.conv = n
+    g.convt = 0.0
+}
+
+/// Puntos o bronca por algo que decide la página: el control de horario.
+@export("prize")
+pub fn prize(mut g: G, points: f32, rage: f32) {
+    g.score = max(g.score + points, 0.0)
+    anger(mut g, rage)
+}
+
+fn line_up(mut g: G) {
+    g.convt -= DT
+    if g.conv == 0 || g.convt > 0.0 { return }
+    g.convt = 0.3
+    let best: f32 = 9.0
+    let id: u32 = 999999
+    let dir: u32 = 0
+    let at: f32 = 0.0
+    for i in 0..g.neare {
+        let e = g.edges[g.ne[i]]
+        if e.w < 9.5 || e.len < 60.0 { continue }
+        for d in 0..2u32 {
+            if lanes(e, d) < 2 { continue }
+            for k in 0..24u32 {
+                let s = e.len * (k.to_f32() + 0.5) / 24.0
+                let p = on_edge(g, e, d, 0, s)
+                let gap = hypot(p.x - g.bx, p.y - g.by)
+                if gap < best + 6.0 && cos(p.z - g.a) > 0.9 && gap < 14.0 && abs(s - at) >= 0.0 {
+                    if gap < best || id == 999999 {
+                        best = min(gap, best)
+                        id = g.ne[i]
+                        dir = d
+                        at = s
+                    }
+                }
+            }
+        }
+    }
+    if id == 999999 { return }
+    let e = g.edges[id]
+    // El carril más lejos del que usa el jugador.
+    let lane: u32 = 0
+    let far: f32 = 0.0
+    for k in 0..lanes(e, dir) {
+        let p = on_edge(g, e, dir, k, at)
+        let side = abs(-(p.x - g.bx) * sin(p.z) + (p.y - g.by) * cos(p.z))
+        if side > far {
+            far = side
+            lane = k
+        }
+    }
+    let s = max(at - 36.0, start_at(g, e, dir) + 6.0)
+    if far < 2.7 || at - s < 24.0 { return }
+    let p = on_edge(g, e, dir, lane, s)
+    if !clear_spot(g, p.x, p.y, 12.8) { return }
+    for i in 0..CARS {
+        if g.cars[i].st != GONE { continue }
+        let c = blank()
+        c.st = DRIVING
+        c.kind = 7
+        c.x = p.x
+        c.y = p.y
+        c.a = p.z
+        c.e = id
+        c.dir = dir
+        c.lane = lane
+        c.s = s
+        c.sp = 13.0
+        c.v = 9.0
+        c.t = 19.0
+        c.col = linecol(0)
+        g.shift[i] = 0.0
+        g.cars[i] = c
+        g.conv -= 1
+        g.hud[130] += 1.0
+        return
+    }
+    // No hay lugar: se va un auto estacionado que no se ve.
+    for i in 0..CARS {
+        if g.cars[i].st == PARKED && hypot(g.cars[i].x - g.bx, g.cars[i].y - g.by) > 90.0 {
+            if g.cars[i].slot != 999999 { g.used[g.cars[i].slot] = 0 }
+            g.cars[i].st = GONE
+            return
+        }
+    }
+}
+
 fn traffic(mut g: G) {
+    line_up(mut g)
     let speed = hypot(g.vx, g.vy)
     let moving: u32 = 0
     for i in 0..CARS {
