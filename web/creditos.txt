@@ -3,6 +3,7 @@
 ## Mapa
 Calles: © colaboradores de OpenStreetMap, licencia ODbL 1.0. https://www.openstreetmap.org/copyright
 Edificios, alturas, parcelas, manzanas, espacios verdes, arbolado y semáforos: Gobierno de la Ciudad de Buenos Aires, BA Data, CC BY 2.5 AR. https://data.buenosaires.gob.ar
+Callejero de toda la Ciudad (nombres, alturas y trazado), para el viaje a tu casa: Gobierno de la Ciudad de Buenos Aires, BA Data, CC BY 2.5 AR. https://data.buenosaires.gob.ar/dataset/calles (copia ordenada: https://github.com/annatchijova/perimetro-reproducible, MIT)
 Los datos fueron recortados, simplificados y completados para el juego.
 
 ## Programas
@@ -10,7 +11,7 @@ Lógica del juego en Blood. Dibujo con three.js (licencia MIT, https://threejs.o
 Letras Chango y Archivo, SIL Open Font License 1.1.
 
 ## Colectivo y autos
-Modelos y texturas propios, sin marcas reales.
+Modelos y texturas propios, sin marcas reales. Los otros colectivos, sus líneas y el articulado amarillo son inventados.
 
 ## Gente (`gente.bin`, `gente.json`, `gente/*.webp`)
 Microsoft Rocketbox Avatar Library, licencia MIT, Copyright (c) 2020 Microsoft. https://github.com/microsoft/Microsoft-Rocketbox
@@ -157,5 +158,7 @@ Todo lo de terceros es CC0 1.0 (dominio público), bajado de las copias de https
 - white_stucco_02: https://polyhaven.com/a/white_stucco_02
 
 ## Propio
+
+Interiores de los 14 rubros de locales (`fachadas/l00` a `l13`): modelados y dibujados con Blender para este juego, con color, profundidad y luz de noche (`herramientas/locales.py`).
 
 Geometría de fachadas, baldosas, carteles, afiches, grafitis, calcomanías procedurales, ruido y agua: hechos para este juego (scripts en texturas/scripts). Los nombres de los comercios son inventados. Letras dibujadas con fuentes OFL y GUST ya instaladas (Anton, Archivo Black, Bitter, Lora, Montserrat, Comic Relief, TeX Gyre); no se distribuyen las fuentes, solo la imagen.
