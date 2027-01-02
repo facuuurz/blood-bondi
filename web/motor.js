@@ -11,6 +11,7 @@ import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
 import { Frentes } from './frentes.js';
 import { Balcones } from './balcones.js';
+import { rieles, manchas } from './calle.js';
 import { Manchas } from './manchas.js';
 import { Entorno } from './entorno.js';
 import { Lluvia } from './lluvia.js';
@@ -280,6 +281,8 @@ export class Motor {
 
   materiales() {
     const S = this.capaSuelo, idx = n => Math.max(0, S.indexOf(n)), met = S.map(n => this.suelos[n].metros ?? this.suelos[n] ?? 2);
+    // Relieve de cerca, solo en alta y ultra: las juntas quedan atrás de la piedra al mirar en ángulo. La altura sale del color, que en las juntas es oscuro.
+    const hundir = (capa, prof, lo, hi) => this.q.gtao ? `{ vec3 v_=vWP-cameraPosition; float l_=length(v_); if(l_<12.){ vec2 dp=vec2(v_.x,-v_.z)/max(-v_.y,.22*l_)*${prof}*smoothstep(12.,7.,l_); vec2 q_=p; float h_=1.; for(int i=0;i<7;i++){ float c_=smoothstep(${lo},${hi},textureLod(tS,vec3(q_/uMet[int(${capa})],${capa}),l_*.22).g); if(c_>=h_) break; h_-=.142; q_=p+dp*(1.-h_); } p=q_; } }` : '';
     const comunes = { tS: { value: this.tS }, tSn: { value: this.tSn }, tR: { value: this.tR }, uMet: { value: met } };
     const NS = S.length, defS = `uniform sampler2DArray tS,tSn; uniform sampler2D tR; uniform float uMet[${NS}]; precision highp sampler2DArray;
       vec4 sinRepetir(sampler2DArray t,vec2 uv,float c,float k){ vec4 a=texture(t,vec3(uv,c)); vec4 b=texture(t,vec3(vec2(uv.y,-uv.x)*.73+vec2(.37,.61),c)); return mix(a,b,smoothstep(.38,.62,k)); }`;
@@ -292,12 +295,12 @@ export class Motor {
           // Ondas de las gotas en los charcos.
           vec2 ondas(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(i==0?1.9:3.1)+float(i)*17.3, h=hash2(floor(q)), d=fract(q)-.5-(h-.5)*.5; float t=fract(uT*1.25+h.x+h.y), r=length(d), e=r-t*.45; s+=d/max(r,.001)*sin(e*46.)*exp(-abs(e)*20.)*(1.-t); } return s; }
           void main() {`).replace('#include <map_fragment>', `
-          { vec2 p=vec2(vWP.x,-vWP.z); vec4 r1=texture2D(tR,p/37.), r2=texture2D(tR,p/7.3+.3), r3=texture2D(tR,p/143.); vec4 a,n; vec3 c;
+          { vec2 p=vec2(vWP.x,-vWP.z); vec4 r1=texture2D(tR,p/37.), r2=texture2D(tR,p/7.3+.3), r3=texture2D(tR,p/143.); vec4 a,n; vec3 c; float hoyo=0.;
           ${{
             asfalto: `float A=${idx('asfalto_a')}., B=${idx('asfalto_b')}.; float k=smoothstep(.46,.60,r3.g*.6+r1.r*.4);
               a=mix(sinRepetir(tS,p/uMet[int(A)],A,r1.g),sinRepetir(tS,p/uMet[int(B)],B,r1.b),k); n=mix(sinRepetir(tSn,p/uMet[int(A)],A,r1.g),sinRepetir(tSn,p/uMet[int(B)],B,r1.b),k);
               c=a.rgb*(.80+.42*r1.r)*(.9+.2*r2.g); c=mix(c,c*.72,smoothstep(.55,.8,r3.r)); rug=n.b*mix(1.,.72,smoothstep(.55,.75,r1.b));`,
-            empedrado: `float A=${idx('empedrado')}.; a=texture(tS,vec3(p/uMet[int(A)],A)); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.72+.5*r1.r); rug=n.b*.92;`,
+            empedrado: `float A=${idx('empedrado')}.; vec2 p0=p; ${hundir('A', '.045', '.04', '.30')} a=textureGrad(tS,vec3(p/uMet[int(A)],A),dFdx(p0)/uMet[int(A)],dFdy(p0)/uMet[int(A)]); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.72+.5*r1.r); rug=n.b*.92;`,
             vereda: `float A=${idx('vereda_vainilla')}., B=${idx('vereda_64panes')}.; vec2 blq=floor(p/61.+r3.rg*.02); float k=step(.55,hash2(blq).x);
               a=mix(texture(tS,vec3(p/uMet[int(A)],A)),texture(tS,vec3(p/uMet[int(B)],B)),k); n=mix(texture(tSn,vec3(p/uMet[int(A)],A)),texture(tSn,vec3(p/uMet[int(B)],B)),k);
               // Cuando una baldosa ocupa pocos píxeles, el dibujo y el relieve se apagan hacia su promedio: si no, vibran.
@@ -306,7 +309,7 @@ export class Motor {
             pasto: `float A=${idx('cesped')}., B=${idx('tierra')}.; float k=smoothstep(.62,.72,r1.r*.6+r2.r*.4); a=mix(sinRepetir(tS,p/uMet[int(A)],A,r1.g),texture(tS,vec3(p/uMet[int(B)],B)),k); n=mix(texture(tSn,vec3(p/uMet[int(A)],A)),texture(tSn,vec3(p/uMet[int(B)],B)),k); c=a.rgb*(.75+.5*r1.b); rug=1.;`,
             plazoleta: `float A=${idx('hormigon')}., B=${idx('ladrillo')}.; a=sinRepetir(tS,p/uMet[int(A)],A,r1.g); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.8+.4*r1.r); rug=n.b;`,
             cordon: `float A=${idx('cordon_granito')}.; a=texture(tS,vec3(p/uMet[int(A)]+vWP.y,A)); n=vec4(.5,.5,.8,1.); c=a.rgb*(.75+.45*r2.r); rug=.85;`,
-            pintura: `c=diffuseColor.rgb*(.8+.3*r2.r); float gast=smoothstep(.30,.52,r2.g*.55+r1.b*.25+texture2D(tR,p/1.9).r*.28); if(gast<.2) discard; n=vec4(.5,.5,.6,1.); rug=.62;`,
+            pintura: `{ vec2 g=p/13., i=floor(g), h=hash2(i+91.), h2=hash2(i+17.); if(h.x<.20&&length((fract(g)-.5-(h2-.5)*.5)*13.*vec2(1.,.62+.5*h.y))-(.35+h.y*.95)+(r2.r-.5)*.9+(texture2D(tR,p/1.9).g-.5)*.34<.05) discard; } c=diffuseColor.rgb*(.8+.3*r2.r); float gast=smoothstep(.30,.52,r2.g*.55+r1.b*.25+texture2D(tR,p/1.9).r*.28); if(gast<.2) discard; n=vec4(.5,.5,.6,1.); rug=.62;`,
           }[tipo]}
           ${{
             asfalto: `float ld=length(vWP-cameraPosition), cerca=smoothstep(60.,18.,ld);
@@ -314,6 +317,8 @@ export class Motor {
               { vec2 g=p/8.5, i=floor(g), h=hash2(i), h2=hash2(i+41.); if(h.x<.34){ vec2 q=(fract(g)-.5-(h2-.5)*.35)*8.5; float an=(h.y-.5)*.16, ca=cos(an), sa=sin(an); q=vec2(ca*q.x+sa*q.y,-sa*q.x+ca*q.y)+(r2.rg-.5)*.16; vec2 m=vec2(.55+h2.x*1.5,.45+h2.y*1.0)-abs(q); float d=min(m.x,m.y); float en=smoothstep(-.02,.03,d); float bo=en*smoothstep(.10,.045,d); c=mix(c,c*mix(.58,1.20,step(.55,h2.x)),en*.85); c=mix(c,vec3(.018),bo*.75); rug=mix(rug,rug*.72,bo); n.xy=mix(n.xy,mix(n.xy,vec2(.5),.45),en); } }
               // Grietas selladas y huellas pulidas.
               { float e=abs(texture2D(tR,p/19.+.13).g-.5+(r2.b-.5)*.10); float gr=smoothstep(.010,.004,e)*smoothstep(.60,.72,r3.b+r1.b*.25)*cerca; c=mix(c,vec3(.02),gr*.5); rug=mix(rug,.55,gr); }
+              // Peladuras: el asfalto se fue y abajo sigue estando el adoquín de siempre. Algunas ya son bache.
+              { vec2 g=p/13., i=floor(g), h=hash2(i+91.), h2=hash2(i+17.); if(h.x<.20){ float d=length((fract(g)-.5-(h2-.5)*.5)*13.*vec2(1.,.62+.5*h.y))-(.35+h.y*.95)+(r2.r-.5)*.9+(texture2D(tR,p/1.9).g-.5)*.34; if(d<.16){ float ad=smoothstep(.0,-.05,d), C=${idx('empedrado')}.; vec4 e=texture(tS,vec3(p/uMet[int(C)],C)), en=texture(tSn,vec3(p/uMet[int(C)],C)); c=mix(c,vec3(.016),smoothstep(.16,.03,abs(d-.01))*.72); c=mix(c,e.rgb*(.42+.3*r1.r),ad); n=mix(n,en,ad); rug=mix(rug,en.b,ad); hoyo=ad*step(.5,h2.y); } } }
               // Aceite, sobre todo donde los autos esperan.
               { vec2 g=p/3.1, i=floor(g), h=hash2(i+7.); float d=length((fract(g)-.5-(h-.5)*.6)*3.1+(r2.gb-.5)*.5); float ac=smoothstep(.34*h.y+.10,.02,d)*step(h.x,.20); c*=1.-.62*ac; rug=mix(rug,.42,ac*.7); }`,
             vereda: `float ld=length(vWP-cameraPosition), cerca=smoothstep(46.,14.,ld);
@@ -326,7 +331,7 @@ export class Motor {
           }[tipo] ?? ''}
           ${tipo === 'asfalto' || tipo === 'vereda' || tipo === 'pasto' ? `// Hojas secas y papelitos, más juntos cerca del cordón y en la sombra de los árboles.
           { float lh=length(vWP-cameraPosition); if(lh<34.){ float de=smoothstep(.44,.70,texture2D(tR,p/13.+.7).b)*${tipo === 'asfalto' ? '.38' : '.85'}; for(int z=0;z<2;z++){ vec2 g=p/(z==0?.42:.31)+float(z)*9.7, i=floor(g), h=hash2(i+float(z)*13.), h2=hash2(i.yx+5.); if(h.x<de*.55){ vec2 q=(fract(g)-.5-(h2-.5)*.55)*(z==0?.42:.31); float an=h.y*6.28, ca=cos(an), sa=sin(an); q=vec2(ca*q.x+sa*q.y,-sa*q.x+ca*q.y); bool papel=h2.y>.93; float d=papel?max(abs(q.x)/.045,abs(q.y)/.032):length(vec2(q.x/.055,q.y/(.024*(1.-.5*abs(q.x)/.055)+.001))); float ho=smoothstep(1.05,.85,d)*smoothstep(34.,22.,lh); vec3 k=papel?vec3(.72,.70,.64):mix(vec3(.34,.20,.05),mix(vec3(.55,.40,.07),vec3(.20,.24,.05),step(.6,h2.x)),h2.y); c=mix(c,k*(.75+.5*r2.g),ho*.92); c*=1.-.35*smoothstep(1.7,1.,d)*(1.-ho); } } } }` : ''}
-          float uMj=uMojado${tipo === 'vereda' || tipo === 'plazoleta' ? '*mix(.25,1.,alAire(vWP.xz))' : ''}; charco=0.; if(uMj>0.){ charco=smoothstep(.50,.63,r1.g*.62+r2.b*.38)*uMj*${({ asfalto: '1.', empedrado: '.75', vereda: '.4', plazoleta: '.6', pintura: '.8' })[tipo] ?? '0.'}; c*=mix(1.,.60,uMj); c*=mix(1.,.62,charco); rug=mix(rug,max(rug*.45,.20),uMj); rug=mix(rug,.04,charco); n.xy=mix(n.xy,vec2(.5),max(charco*.97,uMj*.45)); }
+          float uMj=uMojado${tipo === 'vereda' || tipo === 'plazoleta' ? '*mix(.25,1.,alAire(vWP.xz))' : ''}; charco=0.; if(uMj>0.){ charco=smoothstep(.50,.63,r1.g*.62+r2.b*.38)*uMj*${({ asfalto: '1.', empedrado: '.75', vereda: '.4', plazoleta: '.6', pintura: '.8' })[tipo] ?? '0.'}; charco=max(charco,hoyo*smoothstep(.1,.6,uMj)); c*=mix(1.,.60,uMj); c*=mix(1.,.62,charco); rug=mix(rug,max(rug*.45,.20),uMj); rug=mix(rug,.04,charco); n.xy=mix(n.xy,vec2(.5),max(charco*.97,uMj*.45)); }
           ${tipo === 'pintura' ? 'diffuseColor.rgb*=mix(1.,.8,uMojado);' : 'diffuseColor.rgb*=c;'} nTS=vec3((n.xy*2.-1.)*${opc.rel ?? '1.'},1.); if(uLluvia>0.&&charco>.05){ float l=length(vWP-cameraPosition); if(l<24.) nTS.xy+=ondas(p)*charco*uLluvia*.13*pow(1.-l/24.,1.5); } }
           ${tipo === 'pintura' ? '{vec2 p=vec2(vWP.x,-vWP.z); diffuseColor.rgb*=.85+.3*texture2D(tR,p/5.).r;}' : ''}`)
           .replace('#include <opaque_fragment>', opc.canto || tipo === 'pasto' ? '#include <opaque_fragment>' : `
@@ -628,6 +633,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     const reja = K.find(k => /reja|sumidero|rejilla/.test(k.nombre)), otros = K.filter(k => k !== reja), tapas = otros.filter(k => /cloaca|camara/.test(k.nombre)), resto = otros.filter(k => !/cloaca|camara/.test(k.nombre));
     const pone = (k, x, z, a, e = 1) => { const c = Math.cos(a), t = Math.sin(a), w = k.ancho_m / 2 * e, h = k.alto_m / 2 * e, y = .006, q = (u, v) => [x + c * u - t * v, y, z + t * u + c * v]; l.push({ p: [...q(-w, h), ...q(w, h), ...q(w, -h), ...q(-w, -h)], uv: k.uv, n: [0, 1, 0] }); };
     for (const e of d.ejes) { let u = 0, prox = 6 + az() * 8; for (let i = 0; i + 3 < e.p.length; i += 2) { const dx = e.p[i + 2] - e.p[i], dz = e.p[i + 3] - e.p[i + 1], L = Math.hypot(dx, dz); if (L < .01) continue; const a = Math.atan2(dz, dx); while (prox < u + L) { const t = (prox - u) / L, o = (az() - .5) * (e.w - 2.4), x = e.p[i] + dx * t - dz / L * o, z = e.p[i + 1] + dz * t + dx / L * o, r = az(); if (r < .3) pone(tapas[az() * tapas.length | 0], x, z, az() * 6.28); else { const k = resto[az() * resto.length | 0]; pone(k, x, z, a + (/parche|huella/.test(k.nombre) ? (az() - .5) * .08 : az() * 6.28), .8 + az() * .8); } prox += 3.5 + az() * 8; } u += L; } }
+    manchas(d, K, pone); rieles(this, d);
     this.matCalco ??= this.vestir(new T.MeshStandardMaterial({ map: this.tK, transparent: true, depthWrite: false, roughness: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -24, side: T.DoubleSide }), { claves: 'calco' });
     const o = this.laminas(l, this.matCalco, false); if (o) this.pisos.push(o);
   }

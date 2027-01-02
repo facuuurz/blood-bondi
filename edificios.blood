@@ -165,6 +165,9 @@ fn usual(kind: u32) -> f32 {
     }
 }
 
+/// Medio camino entre un color y el blanco.
+fn pale(c: u32) -> u32 { 0xff000000 | (((c >> 1) & 0x7f7f7f) + 0x7f7f7f) }
+
 /// Elige textura y color de cada casa mirando a las de al lado: dos vecinas nunca quedan iguales.
 fn dress(mut g: G, from: u32, to: u32) {
     for i in from..to {
@@ -538,6 +541,7 @@ fn raise(mut g: G, q: House, at: u32) {
     let seed = q.seed
     let look = g.looks[at]
     let tone = wash(look / 100, q.style)
+    if q.style == 2 || q.style == 3 || q.style == 7 { tone = pale(tone) }
     let up = look % 100
     let low = choose_skin(g, 1, q.style, seed >> 5)
     let side = choose_skin(g, 2, q.style, seed >> 2)
@@ -642,7 +646,7 @@ fn raise(mut g: G, q: House, at: u32) {
                 }
             }
         } else {
-            g.tint = tone
+            g.tint = pale(tone)
             g.skin = side
             wall(mut g, a.x, a.y, b.x, b.y, 0.0, q.h, shift, shift + l / ss.w, 0.0, q.h / ss.h)
             // Publicidad vieja pintada en la medianera.

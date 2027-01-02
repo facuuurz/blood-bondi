@@ -35,6 +35,8 @@ export class Lluvia {
         float an=texture2D(tR,vec2(u.x*.21,.3)).r*.25+.38+.35*k; float borde=smoothstep(an,an-.22,u.y);
         vec2 f=vec2(u.x-s*uT*.85,u.y*.55); float a=texture2D(tR,f*vec2(.55,1.9)).g, b=texture2D(tR,f*vec2(1.3,3.1)+.4).r, o=a*.6+b*.4; float l=length(w-cameraPosition); vec3 v=normalize(w-cameraPosition); float fr=.08+.92*pow(1.-max(-v.y,0.),4.); float brillo=smoothstep(.50,.72,o);
         float lz=texture2D(uLuz,(w.xz-uLuzR.xy)/uLuzR.zw).b; vec3 c=uNiebla*(.10+.75*fr+brillo*.34)+uFarol*uNoche*lz*(.03+brillo*.35); float al=borde*uMojado*(.30+.45*fr+brillo*.3);
+        // En seco: mugre contra el cordón y, cada tanto, agua que quedó de un lavado.
+        float seco=1.-uMojado; if(seco>.01){ vec4 m=texture2D(tR,w.xz/9.), m2=texture2D(tR,w.xz/2.3); float mu=smoothstep(.95,.05,u.y+(m2.r-.5)*.7)*(.30+.45*m.g); float q=texture2D(tR,vec2(u.x/71.,.77)).g*.65+m.b*.35, ch=smoothstep(.585,.60,q-.11*u.y-.03*m2.g)*smoothstep(.98,.9,u.y); float al2=mix(mu,.80+.2*fr,ch); vec3 c2=mix(vec3(.012,.011,.010),vec3(.008)+uNiebla*fr*.9,ch); c=mix(c,c2,seco); al=mix(al,al2,seco); }
         // Boca de tormenta: rejilla de hierro donde se junta el agua.
         if(d<.62&&u.y<.86){ float ba=step(.5,fract(x*9.)); float mar=step(.56,d)+step(.80,u.y)+step(u.y,.05); c=mix(vec3(.006),vec3(.035,.034,.033)+uNiebla*.05,max(ba,min(mar,1.))); al=1.; } else if(l>110.) al*=smoothstep(170.,110.,l); gl_FragColor=vec4(c,al); }` });
     this.mc.uniforms.tR.value = M.tR; this.cu = suelto(g, this.mc, 1); M.mapa.add(this.cu);

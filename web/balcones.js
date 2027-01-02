@@ -28,7 +28,7 @@ export class Balcones {
   }
   /** Piezas de un frente. Las medidas `x` van en metros de la textura desde el borde del vano; `y`, desde el piso. */
   armar(f, i) {
-    const [ax, az, bx, bz, y0, alto, pisos, n, corr, tex, sem, et] = f.subarray(i, i + 12), nom = this.nom[tex], [m, p, vt] = this.van[tex], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l, nx = -tz, nz = tx, ey = (alto - y0) / pisos, sy = ey / p, sx = l / n / m, est = et % 100, R = this.o.map(() => [[], []]), c = this.c, tono = this.p.setHex(TONO[et / 100 | 0] ?? 0xffffff).clone();
+    const [ax, az, bx, bz, y0, alto, pisos, n, corr, tex, sem, et] = f.subarray(i, i + 12), nom = this.nom[tex], [m, p, vt] = this.van[tex], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l, nx = -tz, nz = tx, ey = (alto - y0) / pisos, sy = ey / p, sx = l / n / m, est = et % 100, R = this.o.map(() => [[], []]), c = this.c, tv = TONO[et / 100 | 0] ?? 0xffffff, tono = this.p.setHex(est === 2 || est === 3 || est === 7 ? (tv >> 1 & 0x7f7f7f) + 0x7f7f7f : tv).clone();
     const az_ = k => Math.abs(Math.sin((sem + k * 37.3) * 12.9898) * 43758.5453) % 1, col = (Q, h, tinte) => { c.setHex(h); if (tinte) c.multiply(tono); Q.push(c.r, c.g, c.b); };
     // Caja entre s0 y s1 a lo largo del frente, de alto h0 a h1, que sale de la pared entre a y b.
     const caja = (s0, s1, h0, h1, a, b, h, tinte = false, forma = 0) => { const [M, C] = R[forma], w = s1 - s0, me = (s0 + s1) / 2, d = b - a, o = (a + b) / 2; M.push(tx * w, 0, tz * w, 0, 0, h1 - h0, 0, 0, nx * d, 0, nz * d, 0, ax + tx * me + nx * o, (h0 + h1) / 2, az + tz * me + nz * o, 1); col(C, h, tinte); };

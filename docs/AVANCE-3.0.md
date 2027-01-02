@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 13:08
-**Tarea en curso:** CI-03 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 13:29
+**Tarea en curso:** CI-04 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -28,6 +28,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-06 Color y nitidez | cerrada | ver historial |
 | CI-01 Plantas bajas | cerrada | ver historial |
 | CI-02 Edificios | cerrada | ver historial |
+| CI-03 Calle | cerrada | ver historial |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
@@ -254,3 +255,15 @@ Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirv
 - Queda para CI-07: los cables entre azoteas.
 - Costo en alta (Abasto de día): órdenes 532 → 539; triángulos 2,27 → 2,35 millones; procesador 6,4 y 10,4 ms antes, 6,5 y 7,1 ahora (la diferencia es ruido). Cargar el mapa grande tarda 0,2 s más. Descarga: 0,02 MB. 2 núcleos, sin placa.
 - Recursos: propio.
+
+## CI-03
+
+- **Peladuras**: donde el asfalto se gastó asoma el adoquín de abajo; la mitad ya son bache y juntan agua con lluvia. La pintura desaparece ahí.
+- **Rieles de tranvía** (`web/calle.js`): acero y franja de adoquín en algunas calles, casi todas en San Telmo, Barracas y La Boca. La ubicación es al azar, no sale de un plano histórico.
+- **Cuneta**: mugre contra el cordón y, cada tanto, agua estancada aunque no llueva.
+- **Manchas** de aceite y frenadas en cada parada y antes de cada semáforo.
+- **Relieve de cerca** en adoquín y baldosa, solo en alta y ultra y a menos de 12 m. Es paralaje con la altura sacada del color: se nota sobre todo en el adoquín.
+- Ya estaban y quedaron: materiales escaneados de Poly Haven y ambientCG, parches, grietas selladas, tapas, pintura gastada, hojas y papeles.
+- Las rampas van con CI-04. De paso, las medianeras y los bloques modernos quedaron con colores más lavados.
+- Costo: cuatro órdenes de dibujo más. El trabajo extra es de la placa gráfica y no lo puedo medir acá. Descarga: nada.
+- Recursos: propio, con los materiales que ya estaban.
