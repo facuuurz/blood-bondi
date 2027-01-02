@@ -10,6 +10,7 @@ import { Carteles, TramBondi } from './flota.js';
 import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
 import { Frentes } from './frentes.js';
+import { Balcones } from './balcones.js';
 import { Manchas } from './manchas.js';
 import { Entorno } from './entorno.js';
 import { Lluvia } from './lluvia.js';
@@ -248,7 +249,7 @@ export class Motor {
     // En un teléfono se carga de a una cosa por vez: todo junto pasa el límite de memoria y el navegador cierra la página.
     const lista = [], pone = f => lista.push(f); if (q.maxT) this.r.capabilities.maxTextureSize = q.maxT;
     // Los carteles de los locales se dibujan acá; van al final, después de las fachadas bajadas.
-    const hojas = laminas(L); this.capaCartel = fj.length; this.capaToldo = fj.length + hojas.length - 2; this.local0 = fj.findIndex(f => f.local === 0); this.locales = fj.filter(f => f.local != null).length;
+    const hojas = laminas(L); this.capaCartel = fj.length; this.capaToldo = fj.length + hojas.length - 3; this.capaPubli = this.capaToldo + 2; this.local0 = fj.findIndex(f => f.local === 0); this.locales = fj.filter(f => f.local != null).length;
     fj.forEach(f => { f.color ??= f.archivo; f.mascara ??= f.mascara_vidrio; });
     const ruta = (f, k) => f[k] ? D + (f[k].includes('/') ? f[k] : 'fachadas/' + f[k]) : null;
     const nada = hojas.map(() => null); pone(() => capas([...fj.map(f => ruta(f, 'color')), ...hojas], L, true, tic, [...fj.map(f => ruta(f, 'mascara')), ...nada]).then(t => this.tF = t)); pone(() => capas([...fj.map(f => ruta(f, 'normal')), ...nada], L / 2, false, tic, [...fj.map(f => ruta(f, 'hondo')), ...nada]).then(t => this.tFn = t)); pone(() => capas([...fj.map(f => ruta(f, 'noche')), ...nada], L / 2, true, tic).then(t => this.tFe = t));
@@ -264,7 +265,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.frentes = new Frentes(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.frentes = new Frentes(this); this.balcones = new Balcones(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR; this.u.uRuido.value = this.tR;
   }
 
@@ -339,10 +340,10 @@ export class Motor {
     // Fachadas.
     const nf = this.fach.length, rev = idx('revoque'), mem = idx('membrana_aluminio');
     const fachada = s => {
-      const gan = Array.from({ length: 64 }, (_, i) => Math.min(3.2, Math.max(.9, .34 / (capas.media?.[i] ?? .34)))); for (let i = this.local0; i < 64; i++) gan[i] = 1; const tam = Array.from({ length: 64 }, (_, i) => new T.Vector2(this.fach[i]?.ancho_m ?? 6, this.fach[i]?.alto_m ?? 4.2)); Object.assign(s.uniforms, comunes, { uTam: { value: tam }, uMed: { value: Array.from({ length: 64 }, (_, i) => this.fach[i]?.tipo === 'medianera' ? 1 : 0) }, uGan: { value: gan }, tF: { value: this.tF }, tFn: { value: this.tFn }, tFe: { value: this.tFe } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float capa; attribute vec4 tinte; attribute vec2 uvF; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; uniform float uNoche;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uvF; vTin=tinte.rgb; vCap=capa; vAb=tinte.a<.2?0.:tinte.a<.7?(uNoche>.5?0.:1.):1.;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2DArray tF,tFn,tFe; uniform float uGan[64]; uniform vec2 uTam[64]; uniform float uMed[64]; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; vec3 nTS; float rug, vid, chapa=0.;
+      const gan = Array.from({ length: 64 }, (_, i) => Math.min(3.2, Math.max(.9, .34 / (capas.media?.[i] ?? .34)))); for (let i = this.local0; i < 64; i++) gan[i] = 1; const tam = Array.from({ length: 64 }, (_, i) => new T.Vector2(this.fach[i]?.ancho_m ?? 6, this.fach[i]?.alto_m ?? 4.2)); Object.assign(s.uniforms, comunes, { uTam: { value: tam }, uMed: { value: Array.from({ length: 64 }, (_, i) => this.fach[i]?.tipo === 'medianera' ? 1 : 0) }, uGan: { value: gan }, uMez: { value: Array.from({ length: 64 }, (_, i) => { const f = this.fach[i], q = { francesa_a: [1, 2], francesa_b: [1, 2], racionalista: [0, 1], racionalista_deco: [0, 1], balcon_corrido: [1, 1], ladrillo_a_la_vista: [1, 1], torre_vidriada: [1, 1], ladrillo_galpon: [1, 1], oficinas: [1, 1], moderno_vidrio: [1, 1], hormigon_y_verde: [1, 1] }[f?.nombre] ?? [0, 0]; return new V3(f?.vanos || 1, ...q); }) }, tF: { value: this.tF }, tFn: { value: this.tFn }, tFe: { value: this.tFe } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float capa; attribute vec4 tinte; attribute vec2 uvF; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; flat varying float vSe; uniform float uNoche;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uvF; vTin=tinte.rgb; vCap=capa; vSe=tinte.a*255.; vAb=tinte.a<.2?0.:tinte.a<.7?(uNoche>.5?0.:1.):1.;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2DArray tF,tFn,tFe; uniform float uGan[64]; uniform vec2 uTam[64]; uniform float uMed[64]; uniform vec3 uMez[64]; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; flat varying float vSe; vec3 nTS; float rug, vid, chapa=0.;
         void main() {`).replace('#include <map_fragment>', `
         vec4 fA,fN; vec3 fE=vec3(0.); vid=0.; vec2 gx=dFdx(vF), gy=dFdy(vF);
         { vec2 q=vec2(vWP.x+vWP.z,vWP.y); vec4 r1=texture2D(tR,q/23.), r2=texture2D(tR,q/5.1);
@@ -350,7 +351,7 @@ export class Motor {
             // Local: lo de adentro tiene fondo. Se avanza por el rayo de la vista hasta dar con algo, usando la profundidad que trae el render.
             vec2 uv=vF; fA=texture(tF,vec3(vF,vCap)); fN=texture(tFn,vec3(vF,vCap)); vid=smoothstep(.35,.65,fA.a);
             // Cerrado: persiana baja, de chapa acanalada, con pintura gastada y a veces una pintada.
-            if(vAb<.5&&abs(vF.x-.5)<.456&&vF.y<.69){ vid=0.; chapa=1.; vec2 h_=hash2(floor(vTin.xy*40.)+floor(vTin.zz*90.)), h3=hash2(floor(vTin.yz*50.)+h_*9.); float y_=vF.y*4.2, lis=y_/.085, fl=fract(lis), fin_=clamp(1.-abs(gx.y+gy.y)*69.,0.,1.); vec3 cp=h_.x<.38?vec3(.42,.44,.45):h_.x<.55?vec3(.20,.23,.25):h_.x<.7?vec3(.05,.13,.085):h_.x<.84?vec3(.55,.53,.47):h_.x<.93?vec3(.06,.12,.20):vec3(.26,.045,.035);
+            if(vAb<.5&&abs(vF.x-.5)<.456&&vF.y<.69){ vid=0.; chapa=1.; vec2 h_=hash2(floor(vWP.xz/90.+.5)+floor(vTin.xy*255.+.5)+floor(vTin.zz*255.+.5)*.37), h3=hash2(floor(vTin.yz*255.+.5)+h_*9.); float y_=vF.y*4.2, lis=y_/.085, fl=fract(lis), fin_=clamp(1.-abs(gx.y+gy.y)*69.,0.,1.); vec3 cp=h_.x<.38?vec3(.42,.44,.45):h_.x<.55?vec3(.20,.23,.25):h_.x<.7?vec3(.05,.13,.085):h_.x<.84?vec3(.55,.53,.47):h_.x<.93?vec3(.06,.12,.20):vec3(.26,.045,.035);
               cp*=.78+.36*r2.g; cp=mix(cp,vec3(.20,.10,.05),smoothstep(.60,.80,r1.b*.55+r2.r*.45)*.6*smoothstep(1.6,.1,y_)); cp*=mix(1.,.62+.5*smoothstep(0.,.35,fl)*(1.-.55*smoothstep(.75,1.,fl)),fin_); float g_=floor(h3.x*8.); vec2 up=vec2((vF.x-.044)/.912,(vF.y-.13)/.56); if(h3.y<.46&&up.y>0.&&up.y<1.){ vec2 es=vec2(.548,.446); vec3 pi=textureGrad(tF,vec3((up+vec2(mod(g_,2.),3.-floor(g_/2.)))*vec2(.5,.25),${this.capaToldo + 1}.),gx*es,gy*es).rgb; cp=mix(cp,pi*.8,smoothstep(.02,.10,max(pi.r,max(pi.g,pi.b)))*.9*(.75+.35*r2.b)*mix(1.,.75+.25*step(.12,fl),fin_)); }
               fA.rgb=cp; fN=vec4(.5,.5+(fl<.5?.16:-.16)*fin_,.55,1.); }
             else fA.rgb*=mix(vTin*vTin,vec3(1.),vid); vec3 col=fA.rgb; vec3 d=vWP-cameraPosition; float l=length(d); d/=l; float tapa=1.;
@@ -364,10 +365,16 @@ export class Motor {
               if(textureLod(tF,vec3(uv,vCap),1.).a<.7){ float g=.022; if(textureLod(tF,vec3(uv+vec2(g,0.),vCap),1.).a>.7) uv.x+=g; else if(textureLod(tF,vec3(uv-vec2(g,0.),vCap),1.).a>.7) uv.x-=g; else if(textureLod(tF,vec3(uv-vec2(0.,.03),vCap),1.).a>.7) uv.y-=.03; else uv.y+=.04; }
               col=mix(col,textureLod(tF,vec3(uv,vCap),max(.4,l*.045)+fu*40.).rgb,smoothstep(${this.q.hondo ?? 48}.,${(this.q.hondo ?? 48) * .7 | 0}.,l)); }
             fE=col*tapa*vid*mix(.50,.66,uNoche); fA.rgb=mix(fA.rgb*mix(.90+.2*r1.r,1.,chapa),vec3(.03),vid); }
+          else if(vCap>${this.capaPubli}.-.5&&vCap<59.5){
+            // Publicidad vieja pintada en la medianera: lavada por el sol y saltada.
+            float g_=r1.g*.5+texture2D(tR,q/2.3).r*.5+.16*texture2D(tR,vec2(q.x/1.7,q.y/23.)).b; if(g_>.66) discard; fA=texture(tF,vec3(vF,vCap)); fA.rgb=mix(vec3(dot(fA.rgb,vec3(.33))),fA.rgb,.72)*mix(1.,.62,smoothstep(.50,.66,g_))*.82+.03; fN=vec4(.5,.5,.92,1.); }
           else if(vCap>${this.capaCartel}.-.5&&vCap<59.5){ fA=texture(tF,vec3(vF,vCap)); fN=vec4(.5,.5,.6,1.); if(vCap<${this.capaToldo}.-.5) fE=fA.rgb*uNoche*mix(.46,.20,dot(fA.rgb,vec3(.33)))*vAb; else fE=fA.rgb*.05*(1.-uNoche); fA.rgb*=.92+.12*r2.g; }
-          else if(vCap<59.5){ fA=texture(tF,vec3(vF,vCap)); fN=texture(tFn,vec3(vF,vCap)); vid=fA.a; vec2 id=floor(vF*vec2(4.,3.)), hv=hash2(id+floor(vWP.xz/40.)), hw=hash2(id*1.7+floor(vWP.xz/40.)+9.); float h=hv.x;
+          else if(vCap<59.5){ vec2 uv=vF; vec3 mz=uMez[int(vCap+.5)];
+            // Cada ventana sale de otra parte de la lámina: distinta persiana, cortina o aire en cada piso y en cada casa.
+            if(mz.y+mz.z>0.){ vec2 re=vec2(mz.x,3.), g_=vF*re, ce=floor(g_), ha=hash2(ce*1.31+vSe*.731+vCap); float co=mz.y>.5?floor(ha.x*mz.x):ce.x, fi=mod(ce.y,3.); fi=mz.z>1.5?(abs(fi-1.)<.5?1.:ha.y<.5?0.:2.):floor(ha.y*3.); uv=(vec2(co,fi)+fract(g_))/re; }
+            fA=textureGrad(tF,vec3(uv,vCap),gx,gy); fN=textureGrad(tFn,vec3(uv,vCap),gx,gy); vid=fA.a; vec2 id=floor(vF*vec2(4.,3.)), hv=hash2(id+vSe*.37), hw=hash2(id*1.7+vSe*.53+9.); float h=hv.x;
             // De noche hay gente que no está. Cada ventana prendida tiene su lámpara: cálida, fría o el azul de la tele; y su cortina.
-            { vec3 lam=hv.y<.62?vec3(1.18,.80,.46):hv.y<.9?vec3(.92,.97,1.04):vec3(.42,.66,1.25)*(.75+.25*sin(uT*(3.+h*5.)+h*40.)); float cor=hw.y<.5?1.:mix(.35,.75,smoothstep(.2,.8,abs(fract(vF.x*4.)-.5)*2.)); fE=texture(tFe,vec3(vF,vCap)).rgb*lam*(.16+.95*h*h)*cor*step(hw.x,.60)*uNoche; } vec3 t=mix(vTin,vec3(1.),vid); fA.rgb*=t*t*mix(uGan[int(vCap+.5)],1.,vid); fA.rgb*=mix(1.,(.93+.13*r1.r)*(.97+.06*r2.g),1.-vid);
+            { vec3 lam=hv.y<.62?vec3(1.18,.80,.46):hv.y<.9?vec3(.92,.97,1.04):vec3(.42,.66,1.25)*(.75+.25*sin(uT*(3.+h*5.)+h*40.)); float cor=hw.y<.5?1.:mix(.35,.75,smoothstep(.2,.8,abs(fract(vF.x*4.)-.5)*2.)); fE=textureGrad(tFe,vec3(uv,vCap),gx,gy).rgb*lam*(.16+.95*h*h)*cor*step(hw.x,.60)*uNoche; } vec3 t=mix(vTin,vec3(1.),vid); fA.rgb*=t*t*mix(uGan[int(vCap+.5)],1.,vid); fA.rgb*=mix(1.,(.93+.13*r1.r)*(.97+.06*r2.g),1.-vid);
             // Hollín que baja desde arriba y humedad al pie.
             float chor=texture2D(tR,vec2(q.x/3.1,vWP.y/46.)).b; if(vCap>${this.fach.findIndex(f => f.tipo === 'medianera')}.-.5&&uMed[int(vCap+.5)]>.5){ vec4 r4=texture2D(tR,q/61.+.2); fA.rgb*=mix(vec3(.62,.60,.57),vec3(.90,.84,.74),r4.r*.7+r1.b*.3)*(.80+.34*texture2D(tR,vec2(q.x/1.3,vWP.y/21.)).g); } fA.rgb*=1.-.09*smoothstep(.55,.9,chor)*(1.-vid); fA.rgb*=mix(.88,1.,smoothstep(0.,1.6,vWP.y+r2.r)); }
           else { float c=vCap>62.5?${mem}.:vCap<61.5?${idx('asfalto_a')}.:${rev}.; fA=texture(tS,vec3(vF*4./uMet[int(c)],c)); fN=texture(tSn,vec3(vF*4./uMet[int(c)],c)); fA.rgb=mix(vec3(dot(fA.rgb,vec3(.33))),fA.rgb,.5)*vTin*vTin*(.95+.12*r1.r)*(c>${mem}.-.5&&c<${mem}.+.5?1.:1.35); }
@@ -576,7 +583,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
   /** Construye los edificios de un sector. */
   /** Malla de edificios con los vértices que arma Blood. */
   edificio(v) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(v.nor, 3, true)); g.setAttribute('capa', new T.BufferAttribute(v.capa, 1)); g.setAttribute('tinte', new T.BufferAttribute(v.tinte, 4, true)); g.setAttribute('uvF', new T.BufferAttribute(v.uv, 2)); const ix = new Uint32Array(v.n / 4 * 6); for (let i = 0, k = 0; i < v.n; i += 4) { ix[k++] = i; ix[k++] = i + 1; ix[k++] = i + 2; ix[k++] = i; ix[k++] = i + 2; ix[k++] = i + 3; } g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); const o = new T.Mesh(g, this.matCiudad); o.castShadow = o.receiveShadow = true; return o; }
-  alzar(q) { const s = q.s, v = this.levantar(s[0], s[1]); if (!v.n) { q.vacio = true; return; } const o = this.edificio(v), g = o.geometry; q.luces = v.luces; this.luzCambio = (this.luzCambio ?? 0) + 1; g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); q.o = o; this.mapa.add(o); if (this.q.deAUno) this.aliviar(o); }
+  alzar(q) { const s = q.s, v = this.levantar(s[0], s[1]); if (!v.n) { q.vacio = true; return; } const o = this.edificio(v), g = o.geometry; q.luces = v.luces; q.frentes = v.frentes; this.luzCambio = (this.luzCambio ?? 0) + 1; g.boundingBox = new T.Box3(new V3(s[2] - 2, 0, s[3] - 2), new V3(s[4] + 2, s[6] + 8, s[5] + 2)); g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere()); q.o = o; this.mapa.add(o); if (this.q.deAUno) this.aliviar(o); }
   /** Mapa de techos: la altura de cada edificio vista desde arriba, a dos metros y medio por punto. Sale de las mismas mallas. En el teléfono no se arma. */
   techos(d) {
     this.u.uAlt.value.dispose(); const vacio = () => { const t = new T.DataTexture(new Uint8Array(1), 1, 1, T.RedFormat); t.needsUpdate = true; this.u.uAlt.value = t; }; if (this.q.deAUno || !d.luz) return vacio();
@@ -714,6 +721,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     // Moja rápido y seca despacio. Las gotas corren según la velocidad: quieto, para abajo; andando, para arriba y para atrás.
     if (this.meta) { const u = this.u, M = this.meta; if (u.uMojado.value !== M.moja) u.uMojado.value += Math.max(-dt * .025, Math.min(dt * .12, M.moja - u.uMojado.value)); if (u.uLluvia.value !== M.lluvia) u.uLluvia.value += Math.max(-dt * .15, Math.min(dt * .2, M.lluvia - u.uLluvia.value)); const v = Math.abs(h[5]), c = u.uCorre.value, f = v < 5 ? -.05 - .01 * v : Math.min(.55, (v - 5) * .05); c.z = f; c.x += f * dt; c.y -= Math.min(.8, v * .05) * dt; }
     const locales = () => [...(this.sect ?? []).filter(q => q.luces && Math.hypot(q.cx - h[31], q.cz - h[32]) < 300).map(q => q.luces), ...(this.ciudad?.cerca ?? []).filter(q => q.luces && q.d < 200).flatMap(q => q.luces)]; this.frentes.cuadro(cam.position.x, cam.position.z, noche, locales);
+    this.balcones.cuadro(cam.position.x, cam.position.z, () => [...(this.sect ?? []).filter(q => q.frentes && Math.hypot(q.cx - cam.position.x, q.cz - cam.position.z) < 260).map(q => q.frentes), ...(this.ciudad?.cerca ?? []).filter(q => q.frentes && q.d < 200).flatMap(q => q.frentes)]);
     this.lluvia.cuadro(h[31], h[32], locales, this.refugios, this.luzCambio);
     this.manchas.cerrar(noche, this.u.uMojado.value); this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio, o cada tres en baja y media: cuestan mucho y casi no cambian.

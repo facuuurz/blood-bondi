@@ -131,8 +131,8 @@ export class Ciudad {
 
   /** Trabajo de cerca, una manzana por vez. Devuelve true cuando la parte está completa. */
   paso(c) {
-    const w = c.w ??= { i: 0, v: [], n: 0 }; if (w.i < c.m.length) { const m = c.m[w.i++]; if (!(m.f & 1)) { const l = this.lotes(m); if (l.length) { const v = this.levantar(l); w.v.push(v); w.n += v.n; if (v.luces) (w.luces ??= []).push(v.luces); } } return false; }
-    const o = w.o ??= []; const viejo = c.o; c.o = []; c.luces = w.luces; this.mot.luzCambio = (this.mot.luzCambio ?? 0) + 1; c.w = null; const a = this.asfalto(c); this.piso(a[0], a[1], this.mot.ms.calzada, c, a[2]);
+    const w = c.w ??= { i: 0, v: [], n: 0 }; if (w.i < c.m.length) { const m = c.m[w.i++]; if (!(m.f & 1)) { const l = this.lotes(m); if (l.length) { const v = this.levantar(l); w.v.push(v); w.n += v.n; if (v.luces) (w.luces ??= []).push(v.luces); if (v.frentes) (w.frentes ??= []).push(v.frentes); } } return false; }
+    const o = w.o ??= []; const viejo = c.o; c.o = []; c.luces = w.luces; c.frentes = w.frentes; this.mot.luzCambio = (this.mot.luzCambio ?? 0) + 1; c.w = null; const a = this.asfalto(c); this.piso(a[0], a[1], this.mot.ms.calzada, c, a[2]);
     // Casas, todas juntas.
     if (w.n) { const J = { n: w.n, pos: new Float32Array(w.n * 3), uv: new Float32Array(w.n * 2), nor: new Int8Array(w.n * 3), capa: new Float32Array(w.n), tinte: new Uint8Array(w.n * 4) }; let k = 0; for (const v of w.v) { J.pos.set(v.pos, k * 3); J.uv.set(v.uv, k * 2); J.nor.set(v.nor, k * 3); J.capa.set(v.capa, k); J.tinte.set(v.tinte, k * 4); k += v.n; } this.casas(J, c); }
     const P = { ver: [[], [], []], pas: [[], [], []], cor: [[], []], rej: [[], [], []] }, cosas = c.cosas = { arboles: [], faroles: [], carteles: [] }, R = azar(mez32(c.cx | 0, c.cz | 0)), tapa = (q, b, y) => { const n = b.length / 2, k = q[0].length / 3; for (let i = 0; i < n; i++) { q[0].push(b[i * 2], y, b[i * 2 + 1]); q[1].push(0, 1, 0); } for (const t of T.ShapeUtils.triangulateShape(Array.from({ length: n }, (_, i) => new T.Vector2(b[i * 2], b[i * 2 + 1])), []).flat()) q[2].push(t + k); };

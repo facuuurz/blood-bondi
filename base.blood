@@ -198,6 +198,8 @@ pub struct G {
     citems: [u32; 600000]
     // Frentes iluminados de lo último que se levantó: x, y, dirección a la calle (2), ancho y rubro.
     glow: [f32; 24000]
+    // Frentes de los pisos altos de lo último que se levantó: dos puntas (4), planta baja, alto, pisos, vanos, corrimiento, textura, semilla y estilo + 100 * color.
+    fronts: [f32; 24000]
     // Lo que lee la página.
     hud: [f32; 256]
     inst: [f32; 1900]
@@ -303,6 +305,10 @@ pub struct G {
     shopk: [u32; 24000]
     shopof: [u32; 20000]
     nshop: u32
+    // Aspecto de cada casa: textura de arriba + 100 * color.
+    looks: [u32; 20000]
+    nbs: [u32; 32]
+    nbd: [f32; 32]
     pen: [f32; 32]
     // Puntos de la avenida que no duerme: x, y.
     awake: [f32; 256]
@@ -325,6 +331,7 @@ const N_CSEG: u32 = 20
 /// Desde qué cuadra empieza la ciudad de afuera; 0 si no se cargó.
 const N_CITY: u32 = 23
 const N_GLOW: u32 = 24
+const N_FRONTS: u32 = 25
 
 /// Bytes que ocupa una `G`, para que la página los reserve.
 @export("size")

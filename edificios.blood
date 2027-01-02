@@ -95,17 +95,24 @@ fn wash(n: u32, style: u32) -> u32 {
             _ => 0xffd8d2c4,
         }
     }
-    // Tintes apenas distintos para que dos edificios vecinos no sean iguales (orden ABGR).
-    match n % 9 {
+    // Colores de pared porteños, todos lavados por el sol (orden ABGR).
+    match n % 16 {
         0 => 0xffffffff,
         1 => 0xffd8ecf8,
-        2 => 0xffc6dcee,
+        2 => 0xffbfd9f0,
         3 => 0xffe6eaea,
         4 => 0xffcfe2ea,
-        5 => 0xffb9d0e4,
+        5 => 0xffa9c6e2,
         6 => 0xffe8f2f6,
-        7 => 0xffd2d6d8,
-        _ => 0xffc4d8dc,
+        7 => 0xffccd0d2,
+        8 => 0xffc4d8dc,
+        9 => 0xffcbc6ee,
+        10 => 0xffe6dcc8,
+        11 => 0xffc8dfc9,
+        12 => 0xffb0b6bc,
+        13 => 0xffa6d2ee,
+        14 => 0xff9db4dc,
+        _ => 0xffdcd0d6,
     }
 }
 
@@ -158,6 +165,55 @@ fn usual(kind: u32) -> f32 {
     }
 }
 
+/// Elige textura y color de cada casa mirando a las de al lado: dos vecinas nunca quedan iguales.
+fn dress(mut g: G, from: u32, to: u32) {
+    for i in from..to {
+        let q = g.houses[i]
+        // Casas cercanas ya vestidas, con la distancia entre sus puntas.
+        let m: u32 = 0
+        let back: u32 = 1
+        while back <= 110 && from + back <= i && m < 32 {
+            let j = i - back
+            back += 1
+            let w = g.houses[j]
+            let d: f32 = 1000.0
+            for e in 0..q.pn {
+                let p = g.corners[q.p0 + e]
+                for z in 0..w.pn {
+                    let o = g.corners[w.p0 + z]
+                    d = min(d, hypot(o.x - p.x, o.y - p.y))
+                }
+                if d > 200.0 { break }
+            }
+            if d < 40.0 {
+                g.nbs[m] = g.looks[j]
+                g.nbd[m] = 40.0 - d
+                m += 1
+            }
+        }
+        let best: u32 = 0
+        let low: f32 = 1000000.0
+        for c in 0..g.count[N_SKINS] {
+            let s = g.skins[c]
+            if s.kind != 0 || s.styles & (1 << q.style) == 0 { continue }
+            for z in 0..6u32 {
+                let tone = ((q.seed >> 3) % 16 + z * 3) % 16
+                let cost = (hash((q.seed % 60000).to_i32(), (c * 16 + tone).to_i32(), 3) % 100).to_f32() * 0.1
+                for e in 0..m {
+                    if g.nbs[e] % 100 == c { cost += g.nbd[e] * 0.8 }
+                    if g.nbs[e] / 100 == tone { cost += g.nbd[e] * 0.7 }
+                    if g.nbs[e] == c + 100 * tone { cost += g.nbd[e] * 8.0 }
+                }
+                if cost < low {
+                    low = cost
+                    best = c + 100 * tone
+                }
+            }
+        }
+        g.looks[i] = best
+    }
+}
+
 /// La página avisa por dónde pasa Corrientes. `i` en cero empieza de nuevo.
 @export("awake")
 pub fn awake(mut g: G, i: u32, x: f32, y: f32) {
@@ -206,6 +262,7 @@ pub fn shops(mut g: G, from: u32, to: u32) {
     // Lo que se levantó antes para otra manzana de afuera ya no hace falta.
     if from > 0 && g.shopof[from] > 0 && g.shopof[from] <= g.nshop { g.nshop = g.shopof[from] }
     g.shopof[from] = g.nshop
+    dress(mut g, from, min(to.to_f32(), 20000.0).to_u32())
     for i in from..min(to.to_f32(), 20000.0).to_u32() {
         let q = g.houses[i]
         g.shopof[i] = g.nshop
@@ -402,10 +459,86 @@ fn shop(mut g: G, q: House, x0: f32, y0: f32, x1: f32, y1: f32, top: f32, what: 
     }
 }
 
+/// Tanque de agua redondo, de ocho lados, parado sobre una base.
+fn tank(mut g: G, x: f32, y: f32, r: f32, z0: f32, z1: f32) {
+    let px = x + r
+    let py = y
+    for i in 1..9u32 {
+        let a = i.to_f32() * 0.7853982
+        let qx = x + std.f32.cos(a) * r
+        let qy = y + std.f32.sin(a) * r
+        wall(mut g, qx, qy, px, py, z0, z1, 0.0, r * 0.2, 0.0, (z1 - z0) * 0.25)
+        vert(mut g, qx, qy, z1, 0.0, 0.0, 1.0, 0.0, 0.0)
+        vert(mut g, px, py, z1, 0.0, 0.0, 1.0, 0.1, 0.0)
+        vert(mut g, x, y, z1 + r * 0.28, 0.0, 0.0, 1.0, 0.1, 0.1)
+        vert(mut g, x, y, z1 + r * 0.28, 0.0, 0.0, 1.0, 0.1, 0.1)
+        px = qx
+        py = qy
+    }
+}
+
+/// Lo que hay en la azotea: tanques, antenas, lavadero con ropa y ventilaciones. `room` es el lado libre, a ojo.
+fn attic(mut g: G, q: House, x: f32, y: f32, ux: f32, uy: f32, room: f32) {
+    let d = hash((q.seed % 60000).to_i32(), 7, 53)
+    let far = min(room * 0.42, 6.5)
+    let wx = -uy
+    let wy = ux
+    g.skin = PLASTER
+    if d % 100 < 46 {
+        // Tanque: gris de fibrocemento, azul o negro de plástico.
+        g.tint = match (d >> 7) % 4 {
+            0 => 0xffb88a52,
+            1 => 0xff4a4644,
+            _ => 0xffc2c6c8,
+        }
+        let r = 0.62 + ((d >> 9) % 4).to_f32() * 0.1
+        let tx = x + ux * far
+        let ty = y + uy * far
+        block(mut g, tx, ty, ux, uy, 0.7, 0.7, q.h, q.h + 1.1)
+        tank(mut g, tx, ty, r, q.h + 1.1, q.h + 2.5)
+        if (d >> 11) % 3 == 0 { tank(mut g, tx + wx * 1.7, ty + wy * 1.7, r, q.h + 0.1, q.h + 1.5) }
+    }
+    if (d >> 13) % 100 < 55 {
+        // Antena de tele: palo y travesaños.
+        g.tint = 0xff8a8a88
+        let tx = x - ux * far * 0.8 + wx
+        let ty = y - uy * far * 0.8 + wy
+        let t = 2.6 + ((d >> 15) % 5).to_f32() * 0.5
+        wall(mut g, tx - ux * 0.02, ty - uy * 0.02, tx + ux * 0.02, ty + uy * 0.02, q.h, q.h + t, 0.0, 0.1, 0.0, 0.5)
+        wall(mut g, tx + wx * 0.02, ty + wy * 0.02, tx - wx * 0.02, ty - wy * 0.02, q.h, q.h + t, 0.0, 0.1, 0.0, 0.5)
+        for i in 0..4u32 {
+            let h = q.h + t - 0.1 - i.to_f32() * 0.22
+            let w = 0.35 + i.to_f32() * 0.08
+            wall(mut g, tx - ux * w, ty - uy * w, tx + ux * w, ty + uy * w, h, h + 0.025, 0.0, 0.2, 0.0, 0.02)
+        }
+    }
+    if (d >> 18) % 100 < 30 && room > 9.0 {
+        // Lavadero, con la soga y la ropa colgada.
+        g.tint = 0xffd6dce0
+        let tx = x - ux * far + wx * far * 0.5
+        let ty = y - uy * far + wy * far * 0.5
+        block(mut g, tx, ty, ux, uy, 1.5, 1.2, q.h, q.h + 2.4)
+        for i in 0..5u32 {
+            g.tint = match (d >> i) % 5 {
+                0 => 0xfff4f4f0,
+                1 => 0xff4a4ac0,
+                2 => 0xffc89a5a,
+                3 => 0xff6ac0e8,
+                _ => 0xffdcdcdc,
+            }
+            let s = 2.2 + i.to_f32() * 0.72
+            let px = tx + ux * s
+            let py = ty + uy * s
+            wall(mut g, px, py, px + ux * 0.56, py + uy * 0.56, q.h + 0.85, q.h + 1.7, 0.0, 0.1, 0.0, 0.2)
+        }
+    }
+}
+
 fn raise(mut g: G, q: House, at: u32) {
     let seed = q.seed
-    let tone = wash(seed >> 3, q.style)
-    let up = choose_skin(g, 0, q.style, seed)
+    let look = g.looks[at]
+    let tone = wash(look / 100, q.style)
+    let up = look % 100
     let low = choose_skin(g, 1, q.style, seed >> 5)
     let side = choose_skin(g, 2, q.style, seed >> 2)
     let us = g.skins[up]
@@ -461,7 +594,27 @@ fn raise(mut g: G, q: House, at: u32) {
             }
             if rest > 0.6 {
                 g.skin = up
+                // El alfa lleva la semilla: con ella se mezclan las ventanas.
+                g.tint = (tone & 0xffffff) | ((seed >> 7) % 256) << 24
                 wall(mut g, a.x, a.y, b.x, b.y, ground, q.h, u0, u1, 0.0, max(floors, 1.0) / us.floors)
+                let nf = g.count[N_FRONTS]
+                if !bit && floors >= 1.0 && nf * 12 + 12 < 24000 {
+                    let o = nf * 12
+                    g.fronts[o] = a.x
+                    g.fronts[o + 1] = a.y
+                    g.fronts[o + 2] = b.x
+                    g.fronts[o + 3] = b.y
+                    g.fronts[o + 4] = ground
+                    g.fronts[o + 5] = q.h
+                    g.fronts[o + 6] = floors
+                    g.fronts[o + 7] = n
+                    g.fronts[o + 8] = floor(shift)
+                    g.fronts[o + 9] = up.to_f32()
+                    g.fronts[o + 10] = (seed % 65536).to_f32()
+                    g.fronts[o + 11] = (q.style + 100 * (look / 100)).to_f32()
+                    g.count[N_FRONTS] = nf + 1
+                }
+                g.tint = tone
             }
             g.skin = PLASTER
             if q.style != 3 && q.style != 6 {
@@ -492,6 +645,24 @@ fn raise(mut g: G, q: House, at: u32) {
             g.tint = tone
             g.skin = side
             wall(mut g, a.x, a.y, b.x, b.y, 0.0, q.h, shift, shift + l / ss.w, 0.0, q.h / ss.h)
+            // Publicidad vieja pintada en la medianera.
+            let dice = hash(seed.to_i32(), k.to_i32(), 41)
+            if l > 9.0 && q.h > 13.0 && dice % 100 < 22 && g.dims[25] > 0.0 {
+                let w = min(l * 0.82, 15.0)
+                let t0 = (l - w) * (0.2 + ((dice >> 8) % 60).to_f32() * 0.01) / l
+                let t1 = t0 + w / l
+                let tall = min(w, q.h * 0.55)
+                let zt = q.h - 1.2 - ((dice >> 16) % 30).to_f32() * 0.1
+                let ox = -(b.y - a.y) / l * 0.04
+                let oy = (b.x - a.x) / l * 0.04
+                let cell = (dice >> 12) % 4
+                let cu = (cell % 2).to_f32() * 0.5
+                let cv = (cell / 2).to_f32() * 0.5
+                let cut = (1.0 - tall / w) * 0.25
+                g.tint = 0xffffffff
+                g.skin = g.dims[25].to_u32()
+                wall(mut g, a.x + (b.x - a.x) * t0 + ox, a.y + (b.y - a.y) * t0 + oy, a.x + (b.x - a.x) * t1 + ox, a.y + (b.y - a.y) * t1 + oy, zt - tall, zt, cu + 0.003, cu + 0.497, cv + cut + 0.003, cv + 0.497 - cut)
+            }
         }
         // Pretil de la terraza, con espesor.
         g.tint = tone
@@ -553,6 +724,7 @@ fn raise(mut g: G, q: House, at: u32) {
     } else {
         block(mut g, sx, sy, ux, uy, 0.7, 0.7, q.h, q.h + 1.5)
     }
+    attic(mut g, q, sx, sy, ux, uy, sqrt(big))
 }
 
 /// Arma los edificios desde `from` hasta `to` y deja los vértices en `v`, de a cuatro por cara.
@@ -560,6 +732,7 @@ fn raise(mut g: G, q: House, at: u32) {
 pub fn build(mut g: G, from: u32, to: u32) -> u32 {
     g.n = 0
     g.count[N_GLOW] = 0
+    g.count[N_FRONTS] = 0
     for i in from..to {
         let q = g.houses[i]
         raise(mut g, q, i)

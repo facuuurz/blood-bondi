@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 12:34
-**Tarea en curso:** CI-02 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 13:08
+**Tarea en curso:** CI-03 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -27,6 +27,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-05 Cielo y aire | cerrada | ver historial |
 | LU-06 Color y nitidez | cerrada | ver historial |
 | CI-01 Plantas bajas | cerrada | ver historial |
+| CI-02 Edificios | cerrada | ver historial |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
@@ -242,3 +243,14 @@ Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirv
 - El interior con profundidad ya existía en el juego; comparado con three-interior-mapping, **me quedé con el propio**, porque muestra un local distinto por rubro y no un cubo genérico. Corregido: los objetos finos ya no se estiran tanto al mirarlos de costado, aunque en ángulos muy cerrados todavía se ve.
 - Costo, alternando versiones (mediana de procesador, 2 núcleos sin placa): media 4,9 → 4,7 ms de día y 6,3 → 6,4 de noche; alta 7,6 → 9,4 de día (una sola medida de la versión nueva) y 10,1 → 9,5 de noche. Descarga: +284 KB. Memoria de la placa: nueve láminas más; en alta son unos 50 MB, estimado.
 - Recursos: propio, hecho con Blender (`herramientas/locales.py`).
+
+## CI-02
+
+- **Ninguna fachada igual a la de al lado**: Blood viste cada casa mirando a las que tiene a menos de 40 m (`dress` en edificios.blood). `pruebas/cuadras.mjs`: 2.885 pares de frentes pegados, cero iguales. Dieciséis colores de pared en vez de nueve.
+- **Ventanas mezcladas**: cada ventana sale de otra parte de la lámina, así que cambian la persiana, la cortina y el aire de piso a piso. Sin costo de descarga.
+- **Volumen cerca** (`web/balcones.js`): balcones con baranda de hierro, caño, vidrio o material; cornisas, toldos, aires, macetas, ropa tendida, rejas en los primeros pisos. Cada pieza cae sobre la que ya estaba dibujada. 44 m en alta y 62 en ultra; en baja y media queda la versión plana.
+- **Medianeras**: una de cada cinco grandes lleva publicidad vieja pintada, con cuatro marcas inventadas, lavada y saltada.
+- **Azoteas**: tanques de agua redondos, antenas de tele y lavaderos con ropa. En las cuatro calidades; suman 11 % de caras a los edificios.
+- Queda para CI-07: los cables entre azoteas.
+- Costo en alta (Abasto de día): órdenes 532 → 539; triángulos 2,27 → 2,35 millones; procesador 6,4 y 10,4 ms antes, 6,5 y 7,1 ahora (la diferencia es ruido). Cargar el mapa grande tarda 0,2 s más. Descarga: 0,02 MB. 2 núcleos, sin placa.
+- Recursos: propio.
