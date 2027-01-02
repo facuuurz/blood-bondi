@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 13:55
-**Tarea en curso:** CI-05 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 14:52
+**Tarea en curso:** CI-06 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -18,7 +18,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | BA-01 Capturas y medición | cerrada | fc4ea87 |
 | BA-02 Bajar el costo | cerrada | fc4ea87 |
 | BA-03 Errores visibles | cerrada | fc4ea87 |
-| CH-01 Elegir el chofer | prueba mostrada, **espera respuesta** (A: Male_Adult_14; B: Male_Adult_08) | |
+| CH-01 Elegir el chofer | cerrada: **A (Male_Adult_14)**, elegido por Facu el 2027-01-02 14:44 | |
 | CH-02 a CH-07 Chofer | abiertas | |
 | LU-01 Día y atardecer | cerrada | f724482 |
 | LU-02 Noche | cerrada | f9493ee |
@@ -30,6 +30,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | CI-02 Edificios | cerrada | ver historial |
 | CI-03 Calle | cerrada | ver historial |
 | CI-04 Vereda | cerrada | ver historial |
+| CI-05 Árboles y plazas | cerrada | ver historial |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
@@ -279,3 +280,19 @@ Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirv
 - De paso: las salpicaduras de la lluvia ya no parecen sonrisas.
 - Costo en media: 391 → 393 órdenes de dibujo; procesador 4,8 → 5,8 ms en una sola medida de cada una (otro proceso corría a la vez, no es concluyente).
 - Recursos: propio. Datos de cordones y frentes del GCBA y OpenStreetMap que ya estaban acreditados.
+
+## CI-05
+
+- **Silueta propia por ejemplar**: cada árbol se inclina, se ensancha y cambia de copa según dónde está plantado. No son tres formas fijas sino una por árbol, y no suma modelos.
+- **Palo borracho** (tronco de botella, flor rosa) y **ficus** (petiso y cerrado). Salen de los modelos que ya se bajaban. Los datos del mapa traen cuatro grupos y no distinguen estas dos especies: **las ubiqué al azar en plazas y bulevares**, no salen del arbolado real.
+- Cambio de detalle fundido: un modelo se deshace en puntitos mientras aparece el otro. Los de lejos se iluminan como una copa y no como una lámina.
+- Pasto con volumen a 15 m de la cámara (19 en ultra), con viento. Solo en alta y ultra.
+- Pétalos al pie de cada jacarandá. Van siempre, no solo en noviembre, porque en el juego los jacarandás están siempre en flor.
+- Hojas: luz que atraviesa y borde suave ya estaban; corregí el jacarandá, que era casi negro, y el amarillo de la tipa.
+- Comparé ez-tree contra los modelos propios: **quedaron los propios**, porque no suman descarga.
+- Costo: alta 624 → 647 órdenes, 3,20 → 3,22 millones de triángulos, procesador 9,3 → 12,7 ms (una medida de cada una, con ruido de ±3); media 440 → 449 y 7,5 → 7,8 ms. Hay que volver a medir alta al cerrar la parte.
+- Recursos: propio.
+
+**Errores reportados por usuarios (2/1/2027), arreglados acá y en la rama `arreglos-2.1`, que sale de lo publicado:**
+- Cuadro negro de noche y al atardecer: reproducido metiendo un punto inválido; el resplandor lo estiraba. Ahora se descarta mirando los bits. No encontré qué material lo produce en la placa de ese usuario: en 80 cuadros de noche y atardecer acá no aparece ninguno.
+- Zoom trabado en el celular: el pellizco agrandaba la página hasta 5 veces desde los carteles; ahora queda en 1. Las listas se siguen deslizando. Probado con toques simulados en Chrome, no en un iPhone.
