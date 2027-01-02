@@ -297,6 +297,17 @@ pub struct G {
     convt: f32
     // Segundos que faltan para volver a pisar un charco.
     puddle: f32
+    // Locales ya repartidos: dónde están y qué les tocó (rubro + 100 * nombre). `shopof` dice dónde empiezan los de cada casa.
+    shopx: [f32; 24000]
+    shopy: [f32; 24000]
+    shopk: [u32; 24000]
+    shopof: [u32; 20000]
+    nshop: u32
+    pen: [f32; 32]
+    // Puntos de la avenida que no duerme: x, y.
+    awake: [f32; 256]
+    nawake: u32
+    taken: [u32; 32]
 }
 
 /// Cantidad de elementos de cada arreglo del mapa, en el orden de `G`.

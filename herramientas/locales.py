@@ -167,6 +167,79 @@ def jugueteria(M):
     for x, y, k in ((.8, .8, 0xa8703c), (1.5, .7, 0xe9d2a8), (4.2, .8, 0x6a4326)): M.bola(x, y, .58, .22, k, 'tela', 1, .85, 1.1); M.bola(x, y-.03, .95, .16, k, 'tela'); [M.bola(x+d*.12, y, 1.08, .06, k, 'tela') for d in (-1, 1)]; [M.bola(x+d*.22, y-.06, .62, .08, k, 'tela', 1, 1, 1.5) for d in (-1, 1)]; M.bola(x, y-.18, .92, .06, 0xf3e6cf, 'tela'); M.bola(x, y-.24, .94, .018, 0x111111, 'brillo'); [M.bola(x+d*.055, y-.17, 1.0, .015, 0x111111, 'brillo') for d in (-1, 1)]
     for i in range(7): M.bola(R.uniform(2.0, 2.3) if i < 3 else R.uniform(4.7, 5.5), R.uniform(.5, 1.1), .3+.12, .12, R.choice(c), 'brillo', n=14)
     for i in range(4): M.tubo((1+i*1.3, 1.5, 3), (1+i*1.3, 1.5, 2.4), .003, 0x666666); M.caja(.8+i*1.3, 1.2, 2.3, 1.2+i*1.3, 1.9, 2.34, R.choice(c), 'brillo', .5); M.caja(.55+i*1.3, 1.5, 2.34, 1.45+i*1.3, 1.64, 2.36, R.choice(c), 'brillo', .5)
+def carniceria(M):
+    M.caja(.35, 1.0, 0, 5.3, 1.9, .5, 0xf3f4f4, 'brillo'); M.caja(.35, 1.05, .5, 5.3, 1.85, .56, 0xd9dcdd, 'metal'); M.caja(.35, 1.75, .56, 5.3, 1.9, 1.3, 0xf3f4f4, 'brillo'); M.caja(.35, 1.0, 1.27, 5.3, 1.9, 1.33, 0xe2e5e6, 'metal')
+    for i in range(6):
+        for j in range(2):
+            x, y, c = .42+i*.81, 1.1+j*.32, R.choice([0xb23a36, 0x9c2c2c, 0xc9605a, 0xe0a79a, 0xa8433a]); M.caja(x, y, .56, x+.74, y+.28, .60, 0xeef0f0, 'brillo'); k = R.random()
+            if k < .45: [M.bola(x+.1+a*.135, y+.14, .65, .075, c, 'pan', .8, 1.5, .55, 8) for a in range(5)]
+            elif k < .75: [M.tubo((x+.05, y+.04+a*.045, .64), (x+.68, y+.05+a*.045, .64), .024, 0xb5594a, 'pan') for a in range(5)]
+            else: [M.caja(x+.06+a*.22, y+.04, .60, x+.25+a*.22, y+.24, .70, c, 'pan', R.uniform(-.1, .1)) for a in range(3)]
+        M.caja(.6+i*.81, 1.02, .62, .78+i*.81, 1.03, .74, 0xffffff, 'brillo')
+    M.tubo((.5, 3.2, 2.65), (5.5, 3.2, 2.65), .02, 0xc9ced2)
+    for i in range(6):
+        x = .8+i*.86; M.tubo((x, 3.2, 2.65), (x, 3.2, 2.45), .01, 0xc9ced2); t = i % 3
+        if t == 0: M.bola(x, 3.2, 2.02, .24, 0x9c3a34, 'pan', .8, .55, 1.8, 12); M.bola(x+.05, 3.02, 2.1, .16, 0xe6c3b2, 'pan', .6, .4, 1.9, 10)
+        elif t == 1: [M.tubo((x-.1+a*.05, 3.2, 2.45), (x-.1+a*.05, 3.2, 1.9+R.uniform(0, .12)), .024, 0xa8503f, 'pan') for a in range(5)]
+        else: M.bola(x, 3.2, 2.1, .17, 0xe2b49a, 'pan', .8, .6, 2.0, 12)
+    M.caja(.2, 3.9, .0, 5.8, 3.95, 1.9, 0xf2f6f6, 'brillo'); [M.caja(.2, 3.885, k*.24, 5.8, 3.9, k*.24+.012, 0xc4cccc) for k in range(8)]
+    M.caja(2.5, 1.35, 1.33, 2.95, 1.7, 1.62, 0xd9dcdd, 'metal'); M.caja(4.9, 2.6, 0, 5.6, 3.3, .85, 0x9a6b3c, 'madera'); M.caja(3.9, 3.86, 2.0, 5.5, 3.9, 2.75, 0xb0202a, 'brillo')
+def zapateria(M):
+    def zapas(a, b, y, z, h):
+        x = a+.06
+        while x < b-.22:
+            c = R.choice([0x1c1c20, 0x6b3a1e, 0x8a5a2c, 0xf0ece2, 0xb5302f, 0x2b3f6a, 0x3a5a3a]); t = R.random()
+            for d in (0, .1):
+                M.bola(x+d, y+.10, z+.045, .045, c, 'cuero', 1, 2.1, .8, 9); M.caja(x+d-.042, y+.0, z, x+d+.042, y+.24, z+.02, 0xe9e2d2 if t < .5 else 0x221a14)
+                if t > .25: M.torno(x+d, y+.17, z+.03, [(.042, 0), (.04, .09 if t < .7 else .2), (.03, .09 if t < .7 else .2)], c, 'cuero', 10)
+            x += .27
+    gondola(M, .4, 5.6, 2.9, .35, 2.85, 7, zapas, .33, 0xcaa06a, 0xa87c4c)
+    for X in (.45, 4.0): gondola(M, X, X+1.55, .6, .25, 1.5, 4, zapas, .35, 0xe9e4da, 0xcaa06a)
+    M.caja(2.3, 1.7, .0, 3.9, 2.15, .42, 0x7a2a2a, 'cuero')
+    for i in range(26): x = .45+(i % 13)*.4; M.caja(x, 3.5, 2.9-.17*(i//13), x+.36, 3.85, 3.05-.17*(i//13), R.choice([0xd9a93f, 0xe9e2d2, 0xb8453c, 0x3f6fa3]), 'pintado')
+    for X in (1.2, 3.0, 4.8): colgante(M, X, 1.5, baja=.5, col=0x8a5a2c)
+def optica(M):
+    def anteojos(a, b, y, z, h):
+        x = a+.06
+        while x < b-.16:
+            c = R.choice([0x16171b, 0x6b2f1a, 0x9a1f2a, 0x2a4a7a, 0xc9a04a, 0x3a3a3e])
+            for d in (0, .075): M.torno(x+d, y+.06, z+.05, [(.03, -.008), (.034, 0), (.03, .008)], c, 'brillo', 12); M.bola(x+d, y+.055, z+.06, .027, 0x26343c if R.random() < .4 else 0xa9c4cc, 'espejo', 1, .2, 1, 8)
+            M.caja(x+.02, y+.05, z+.06, x+.055, y+.06, z+.07, c, 'brillo'); x += .21
+    gondola(M, .4, 5.6, 2.9, .5, 2.8, 12, anteojos, .2, 0xf6f8f8, 0xe6edf0)
+    for X in (.45, 4.1): M.caja(X, .5, 0, X+1.45, 1.05, .8, 0xf4f6f7, 'brillo'); gondola(M, X+.05, X+1.4, .55, .82, 1.5, 4, anteojos, .2, 0xffffff, 0x2a8aa0)
+    mostrador(M, 2.2, 4.0, 1.9, 0xf4f6f7, 0x2a8aa0); M.caja(2.45, 2.0, 1.09, 2.8, 2.05, 1.5, 0xa9bac2, 'espejo'); M.caja(4.5, 3.84, 1.0, 5.3, 3.9, 2.4, (.9, .95, 1.), 'pantalla')
+    for k, n in enumerate((1, 2, 3, 4, 5)): [M.caja(4.9-n*.065+a*.13+.02, 3.82, 2.15-k*.24, 4.9-n*.065+a*.13+.10, 3.84, 2.28-k*.24-(k*.012), 0x111111) for a in range(n)]
+def floreria(M):
+    H = [0x2f6a2a, 0x3f7f35, 0x1f5526, 0x5a8f3a]; P = [0xd9304a, 0xf2b63a, 0xf3a6c8, 0xffffff, 0x8a4ab0, 0xe8642a, 0xf6e26a]
+    def ramo(x, y, z, r, c, n=16):
+        for k in range(n): a, q = R.uniform(0, 6.28), r*math.sqrt(R.random()); X, Y, Z = x+math.cos(a)*q, y+math.sin(a)*q, z+.38+R.uniform(-.06, .08)-(q/r)**2*.09; M.tubo((x+math.cos(a)*q*.3, y+math.sin(a)*q*.3, z+.1), (X, Y, Z), .005, R.choice(H), 'pintado', 4); M.bola(X, Y, Z, R.uniform(.035, .052), c if R.random() < .8 else R.choice(P), 'fruta', 1, 1, .8, 6)
+        for k in range(8): a = R.uniform(0, 6.28); M.bola(x+math.cos(a)*r*.9, y+math.sin(a)*r*.9, z+.27, .07, R.choice(H), 'fruta', .6, 1.2, .35, 6)
+    for f in range(3):
+        M.caja(.35, .5+f*.55, 0, 5.65, 1.0+f*.55, .12+f*.34, 0x8a6a42, 'madera')
+        for i in range(9): x = .65+i*.58; z = .12+f*.34; M.torno(x, .75+f*.55, z, [(.10, 0), (.14, .28), (.13, .28)], R.choice([0x9aa0a4, 0x2a2c30, 0xd9d2c2, 0x3f6f52]), 'metal', 14); ramo(x, .75+f*.55, z+.12, .19, R.choice(P))
+    gondola(M, .5, 5.5, 3.1, 1.2, 2.8, 3, lambda a, b, y, z, h: [(M.torno(x, y+.15, z, [(.07, 0), (.1, .16), (.09, .16)], 0xb5623a, 'pintado', 12), [M.bola(x+R.uniform(-.09, .09), y+.15+R.uniform(-.07, .07), z+.22+R.uniform(0, .14), .07, R.choice(H), 'fruta', .7, .7, 1.3, 6) for _ in range(7)]) for x in np.arange(a+.2, b-.1, .36)], .33, 0x6b4a2a, 0x3a4a34)
+    for X in (1.2, 3.0, 4.8): colgante(M, X, 1.8, baja=.45, col=0x2c5a3a)
+def parrilla(M):
+    M.caja(3.3, 2.6, 0, 5.7, 3.9, .95, 0x8a4a34, 'ladrillo'); M.caja(3.3, 2.6, 1.9, 5.7, 3.9, 3.1, 0x8a4a34, 'ladrillo'); M.caja(3.3, 3.8, .95, 5.7, 3.9, 1.9, 0x1a0f0a); M.caja(3.45, 2.75, .95, 5.55, 3.7, .99, (1., .28, .05), 'pantalla')
+    for i in range(22): M.tubo((3.45+i*.1, 2.7, 1.16), (3.45+i*.1, 3.7, 1.2), .008, 0x55585c)
+    for i in range(13): x, y = R.uniform(3.6, 5.4), R.uniform(2.8, 3.4); c = R.choice([0x7a2f1c, 0x5a2414, 0x9a4a2a]); M.bola(x, y, 1.24, .11, c, 'pan', 1.5, .9, .5, 8) if R.random() < .5 else [M.tubo((x-.16, y+k*.06, 1.23), (x+.16, y+k*.06, 1.23), .025, 0x8a3a22, 'pan') for k in range(3)]
+    gondola(M, .35, 2.9, 3.4, 1.0, 2.8, 4, lambda a, b, y, z, h: envases(M, a, b, y, z, .33, [0x2a0f14, 0x1f3a22, 0x3a1a10, 0x5a1a22], (.26, .33), 1), .33, 0x5a3216, 0x3a2012); mostrador(M, .6, 3.0, 2.5, 0x5a3216, 0x8a5a2c)
+    for x, y in ((1.05, .9), (2.8, 1.2), (4.7, .95)):
+        mesita(M, x, y, 0x3a2012); M.torno(x, y, .765, [(.335, 0), (.34, .012), (0.001, .013)], 0xf2eee4, 'tela', 22); M.torno(x-.1, y+.1, .775, [(.035, 0), (.035, .17), (.013, .23), (.013, .29)], 0x1f2a1a, 'brillo', 12)
+    for i in range(5): M.caja(.5+i*.5, 3.92, .2, .85+i*.5, 3.95, .8, R.choice(VIVOS))
+    for X in (1.05, 2.8, 4.7): colgante(M, X, .95, col=0x6a1a14)
+    M.tubo((.5, 1.6, 2.85), (3.0, 1.6, 2.85), .014, 0x3a2a1a, 'madera'); [M.bola(.8+i*.5, 1.6, 2.62, .11, 0xb5623a, 'pan', .7, .7, 1.5, 8) for i in range(5)]
+def loteria(M):
+    M.caja(.3, 3.2, 0, 5.7, 3.25, 2.95, 0x1f4f9a); mostrador(M, .6, 5.4, 2.4, 0xf2c31f, 0xf4f4f2)
+    for i in range(3): x = 1.1+i*1.45; M.caja(x, 2.5, 1.09, x+.5, 2.8, 1.5, 0x22262b, 'brillo'); M.caja(x+.04, 2.49, 1.14, x+.46, 2.5, 1.44, (.3, .6, 1.), 'pantalla')
+    for j in range(2):
+        for i in range(10): x = .55+i*.5; M.caja(x, 3.17, 1.95+j*.45, x+.42, 3.2, 2.32+j*.45, 0xf4f4f2, 'brillo'); [M.caja(x+.05, 3.155, 2.0+j*.45+k*.09, x+.05+R.uniform(.15, .3), 3.17, 2.05+j*.45+k*.09, R.choice([0x15171a, 0xc9232b])) for k in range(3)]
+    for X in (.4, 4.05):
+        M.caja(X, .5, .5, X+1.6, .54, 2.3, 0xf4f4f2)
+        for a in range(6):
+            for b in range(5): c = R.choice(VIVOS); M.caja(X+.05+a*.255, .485, .56+b*.345, X+.28+a*.255, .5, .86+b*.345, c, 'brillo'); M.bola(X+.165+a*.255, .48, .73+b*.345, .06, 0xffffff, 'brillo', 1, .2, 1, 10)
+    for i in range(8): M.bola(.75+i*.65, 1.6, 2.72, .15, VIVOS[i], 'brillo', n=14)
+    M.caja(2.3, 1.2, 0, 2.35, 1.6, 1.1, 0xc9ced2, 'metal'); M.caja(2.1, 1.1, 1.1, 3.1, 1.7, 1.14, 0xe9e4da, 'madera')
 # nombre: (dibujo, pared, marco, zócalo, puerta (x), luz, piso, textos del vidrio)
 LOC = {
  'kiosco': (kiosco, 0xd9d2c2, 0xb9bec2, 0x8a1f28, 3.55, (1, .97, .9), 0xb9ada0, [('ABIERTO 24 HS', 2.0, 2.55, .11, 0xd8322c)]),
@@ -183,6 +256,12 @@ LOC = {
  'almacen': (almacen, 0xe3ddd0, 0xa82018, 0x6a6f73, 2.55, (.95, 1, .98), 0xbfbab0, [('OFERTA DEL DÍA', 1.35, 2.55, .13, 0xf2c31f)]),
  'celulares': (celulares, 0x2c313a, 0x46b6c8, 0x14171c, 2.35, (.85, .95, 1), 0x6a7078, [('SE REPARA EN EL ACTO', 4.75, 2.5, .09, 0x7fe3f2)]),
  'jugueteria': (jugueteria, 0xf4ecd2, 0xe8722a, 0x2a6fc0, 2.55, (1, .96, .88), 0xe2d6c0, [('COTILLÓN', 4.75, 2.55, .14, 0xd94f86)]),
+ 'carniceria': (carniceria, 0xf0efe9, 0xb9bec2, 0x9a1f26, 2.55, (1, .96, .93), 0xd9d6cf, [('NOVILLITO · POLLO · CERDO', 1.35, 2.55, .09, 0xb0202a)]),
+ 'zapateria': (zapateria, 0x6a4a34, 0x2c1d14, 0x2c1d14, 2.55, (1, .86, .64), 0xa98e6a, [('CUERO VACUNO', 4.75, 2.55, .11, 0xf0dca6)]),
+ 'optica': (optica, 0xdfe7ea, 0x2a8aa0, 0x2a8aa0, 2.55, (.94, .98, 1), 0xd9dedd, [('RECETAS EN EL DÍA', 1.35, 2.55, .09, 0x14586a)]),
+ 'floreria': (floreria, 0x4a6a52, 0x22382a, 0x22382a, None, (1, .94, .82), 0x8f8a80, []),
+ 'parrilla': (parrilla, 0xa8603f, 0x3a2012, 0x3a2012, 2.4, (1, .72, .42), 0x8a5a3c, [('VACÍO · ASADO · ACHURAS', 1.3, 2.55, .09, 0xf7e9c8)]),
+ 'loteria': (loteria, 0xe9e6dc, 0x1f4f9a, 0xd8a012, 2.55, (1, 1, .97), 0xbfbab0, [('HOY PUEDE SER', 4.75, 2.5, .12, 0x1f4f9a)]),
 }
 def hacer(nombre):
     R.seed(nombre); bpy.ops.wm.read_factory_settings(use_empty=True); global TIPO; TIPO = bpy.data.fonts.load(os.environ['LETRA']) if os.environ.get('LETRA') else None; f, pared, marco, zoc, px, luz, piso, letras = LOC[nombre]; M = Malla(); f(M); F = Malla()

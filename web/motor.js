@@ -9,6 +9,7 @@ import { Cabina } from './cabina.js';
 import { Carteles, TramBondi } from './flota.js';
 import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
+import { Frentes } from './frentes.js';
 import { Manchas } from './manchas.js';
 import { Entorno } from './entorno.js';
 import { Lluvia } from './lluvia.js';
@@ -247,7 +248,7 @@ export class Motor {
     // En un teléfono se carga de a una cosa por vez: todo junto pasa el límite de memoria y el navegador cierra la página.
     const lista = [], pone = f => lista.push(f); if (q.maxT) this.r.capabilities.maxTextureSize = q.maxT;
     // Los carteles de los locales se dibujan acá; van al final, después de las fachadas bajadas.
-    const hojas = laminas(L); this.capaCartel = fj.length; this.capaToldo = fj.length + hojas.length - 1; this.local0 = fj.findIndex(f => f.local === 0); this.locales = fj.filter(f => f.local != null).length;
+    const hojas = laminas(L); this.capaCartel = fj.length; this.capaToldo = fj.length + hojas.length - 2; this.local0 = fj.findIndex(f => f.local === 0); this.locales = fj.filter(f => f.local != null).length;
     fj.forEach(f => { f.color ??= f.archivo; f.mascara ??= f.mascara_vidrio; });
     const ruta = (f, k) => f[k] ? D + (f[k].includes('/') ? f[k] : 'fachadas/' + f[k]) : null;
     const nada = hojas.map(() => null); pone(() => capas([...fj.map(f => ruta(f, 'color')), ...hojas], L, true, tic, [...fj.map(f => ruta(f, 'mascara')), ...nada]).then(t => this.tF = t)); pone(() => capas([...fj.map(f => ruta(f, 'normal')), ...nada], L / 2, false, tic, [...fj.map(f => ruta(f, 'hondo')), ...nada]).then(t => this.tFn = t)); pone(() => capas([...fj.map(f => ruta(f, 'noche')), ...nada], L / 2, true, tic).then(t => this.tFe = t));
@@ -263,7 +264,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.frentes = new Frentes(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR; this.u.uRuido.value = this.tR;
   }
 
@@ -339,26 +340,31 @@ export class Motor {
     const nf = this.fach.length, rev = idx('revoque'), mem = idx('membrana_aluminio');
     const fachada = s => {
       const gan = Array.from({ length: 64 }, (_, i) => Math.min(3.2, Math.max(.9, .34 / (capas.media?.[i] ?? .34)))); for (let i = this.local0; i < 64; i++) gan[i] = 1; const tam = Array.from({ length: 64 }, (_, i) => new T.Vector2(this.fach[i]?.ancho_m ?? 6, this.fach[i]?.alto_m ?? 4.2)); Object.assign(s.uniforms, comunes, { uTam: { value: tam }, uMed: { value: Array.from({ length: 64 }, (_, i) => this.fach[i]?.tipo === 'medianera' ? 1 : 0) }, uGan: { value: gan }, tF: { value: this.tF }, tFn: { value: this.tFn }, tFe: { value: this.tFe } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float capa; attribute vec4 tinte; attribute vec2 uvF; varying vec2 vF; varying vec3 vTin; flat varying float vCap;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uvF; vTin=tinte.rgb; vCap=capa;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2DArray tF,tFn,tFe; uniform float uGan[64]; uniform vec2 uTam[64]; uniform float uMed[64]; varying vec2 vF; varying vec3 vTin; flat varying float vCap; vec3 nTS; float rug, vid;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float capa; attribute vec4 tinte; attribute vec2 uvF; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; uniform float uNoche;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uvF; vTin=tinte.rgb; vCap=capa; vAb=tinte.a<.2?0.:tinte.a<.7?(uNoche>.5?0.:1.):1.;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2DArray tF,tFn,tFe; uniform float uGan[64]; uniform vec2 uTam[64]; uniform float uMed[64]; varying vec2 vF; varying vec3 vTin; flat varying float vCap; flat varying float vAb; vec3 nTS; float rug, vid, chapa=0.;
         void main() {`).replace('#include <map_fragment>', `
-        vec4 fA,fN; vec3 fE=vec3(0.); vid=0.;
+        vec4 fA,fN; vec3 fE=vec3(0.); vid=0.; vec2 gx=dFdx(vF), gy=dFdy(vF);
         { vec2 q=vec2(vWP.x+vWP.z,vWP.y); vec4 r1=texture2D(tR,q/23.), r2=texture2D(tR,q/5.1);
           if(vCap>${this.local0}.-.5&&vCap<${this.capaCartel}.-.5){
             // Local: lo de adentro tiene fondo. Se avanza por el rayo de la vista hasta dar con algo, usando la profundidad que trae el render.
-            vec2 uv=vF; fA=texture(tF,vec3(vF,vCap)); fN=texture(tFn,vec3(vF,vCap)); vid=smoothstep(.35,.65,fA.a); vec3 col=fA.rgb; vec3 d=vWP-cameraPosition; float l=length(d); d/=l; float tapa=1.;
+            vec2 uv=vF; fA=texture(tF,vec3(vF,vCap)); fN=texture(tFn,vec3(vF,vCap)); vid=smoothstep(.35,.65,fA.a);
+            // Cerrado: persiana baja, de chapa acanalada, con pintura gastada y a veces una pintada.
+            if(vAb<.5&&abs(vF.x-.5)<.456&&vF.y<.69){ vid=0.; chapa=1.; vec2 h_=hash2(floor(vTin.xy*40.)+floor(vTin.zz*90.)), h3=hash2(floor(vTin.yz*50.)+h_*9.); float y_=vF.y*4.2, lis=y_/.085, fl=fract(lis), fin_=clamp(1.-abs(gx.y+gy.y)*69.,0.,1.); vec3 cp=h_.x<.38?vec3(.42,.44,.45):h_.x<.55?vec3(.20,.23,.25):h_.x<.7?vec3(.05,.13,.085):h_.x<.84?vec3(.55,.53,.47):h_.x<.93?vec3(.06,.12,.20):vec3(.26,.045,.035);
+              cp*=.78+.36*r2.g; cp=mix(cp,vec3(.20,.10,.05),smoothstep(.60,.80,r1.b*.55+r2.r*.45)*.6*smoothstep(1.6,.1,y_)); cp*=mix(1.,.62+.5*smoothstep(0.,.35,fl)*(1.-.55*smoothstep(.75,1.,fl)),fin_); float g_=floor(h3.x*8.); vec2 up=vec2((vF.x-.044)/.912,(vF.y-.13)/.56); if(h3.y<.46&&up.y>0.&&up.y<1.){ vec2 es=vec2(.548,.446); vec3 pi=textureGrad(tF,vec3((up+vec2(mod(g_,2.),3.-floor(g_/2.)))*vec2(.5,.25),${this.capaToldo + 1}.),gx*es,gy*es).rgb; cp=mix(cp,pi*.8,smoothstep(.02,.10,max(pi.r,max(pi.g,pi.b)))*.9*(.75+.35*r2.b)*mix(1.,.75+.25*step(.12,fl),fin_)); }
+              fA.rgb=cp; fN=vec4(.5,.5+(fl<.5?.16:-.16)*fin_,.55,1.); }
+            else fA.rgb*=mix(vTin*vTin,vec3(1.),vid); vec3 col=fA.rgb; vec3 d=vWP-cameraPosition; float l=length(d); d/=l; float tapa=1.;
             if(vid>.01&&l<${this.q.hondo ?? 48}.){ vec3 n=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(d,n)>0.) n=-n; vec3 t=vec3(n.z,0.,-n.x); vec2 s=vec2(dot(d,t)/uTam[int(vCap+.5)].x,d.y/uTam[int(vCap+.5)].y)/max(-dot(d,n),.34)*2.3; float z=0.,h=0.,z0=0.; vec2 b=vec2(floor(vF.x+.0001),0.);
-              // Adelante de la vidriera no hay nada: se arranca del vidrio y se frena en lo primero que aparece.
+              // Adelante de la vidriera no hay nada: se arranca del vidrio y se frena en lo primero que aparece. Las cosas tienen medio metro de espesor: si el rayo pasa por atrás, sigue.
               #define HON(k) textureLod(tFn,vec3(clamp(vF+s*(k)-b,vec2(.03,.05),vec2(.97,.68))+b,vCap),0.).a
-              for(int i=0;i<16;i++){ z0=z; z+=.0625; h=HON(z); if(z>=h) break; }
-              for(int i=0;i<5;i++){ float m=(z0+z)*.5; if(m>=HON(m)) z=m; else z0=m; } h=HON(z);
+              for(int i=0;i<16;i++){ z0=z; z+=.0625; h=HON(z); if(z>=h&&(z<h+.14||h>.8)) break; }
+              for(int i=0;i<5;i++){ float m=(z0+z)*.5; { float hm=HON(m); if(m>=hm&&(m<hm+.14||hm>.8)) z=m; else z0=m; } } h=HON(z);
               uv=vF+s*z-b; float fu=max(max(.03-uv.x,uv.x-.97),max(.05-uv.y,uv.y-.68)); tapa=mix(1.,.62,smoothstep(0.,.06,fu))*mix(1.,.72,smoothstep(.06,.25,z-h)); uv=clamp(uv,vec2(.03,.05),vec2(.97,.68))+b;
               // Si cayó justo atrás de un marco, toma lo que hay al lado.
               if(textureLod(tF,vec3(uv,vCap),1.).a<.7){ float g=.022; if(textureLod(tF,vec3(uv+vec2(g,0.),vCap),1.).a>.7) uv.x+=g; else if(textureLod(tF,vec3(uv-vec2(g,0.),vCap),1.).a>.7) uv.x-=g; else if(textureLod(tF,vec3(uv-vec2(0.,.03),vCap),1.).a>.7) uv.y-=.03; else uv.y+=.04; }
               col=mix(col,textureLod(tF,vec3(uv,vCap),max(.4,l*.045)+fu*40.).rgb,smoothstep(${this.q.hondo ?? 48}.,${(this.q.hondo ?? 48) * .7 | 0}.,l)); }
-            float ab=step(.13,hash2(floor(vWP.xz/6.)+3.).x); fE=col*tapa*vid*mix(.50,mix(.03,.66,ab),uNoche); fA.rgb=mix(fA.rgb*(.90+.2*r1.r),vec3(.03),vid); }
-          else if(vCap>${this.capaCartel}.-.5&&vCap<59.5){ fA=texture(tF,vec3(vF,vCap)); fN=vec4(.5,.5,.6,1.); if(vCap<${this.capaToldo}.-.5) fE=fA.rgb*uNoche*mix(.46,.20,dot(fA.rgb,vec3(.33)))*step(.22,hash2(floor(vWP.xz/5.)).y); else fE=fA.rgb*.05*(1.-uNoche); fA.rgb*=.92+.12*r2.g; }
+            fE=col*tapa*vid*mix(.50,.66,uNoche); fA.rgb=mix(fA.rgb*mix(.90+.2*r1.r,1.,chapa),vec3(.03),vid); }
+          else if(vCap>${this.capaCartel}.-.5&&vCap<59.5){ fA=texture(tF,vec3(vF,vCap)); fN=vec4(.5,.5,.6,1.); if(vCap<${this.capaToldo}.-.5) fE=fA.rgb*uNoche*mix(.46,.20,dot(fA.rgb,vec3(.33)))*vAb; else fE=fA.rgb*.05*(1.-uNoche); fA.rgb*=.92+.12*r2.g; }
           else if(vCap<59.5){ fA=texture(tF,vec3(vF,vCap)); fN=texture(tFn,vec3(vF,vCap)); vid=fA.a; vec2 id=floor(vF*vec2(4.,3.)), hv=hash2(id+floor(vWP.xz/40.)), hw=hash2(id*1.7+floor(vWP.xz/40.)+9.); float h=hv.x;
             // De noche hay gente que no está. Cada ventana prendida tiene su lámpara: cálida, fría o el azul de la tele; y su cortina.
             { vec3 lam=hv.y<.62?vec3(1.18,.80,.46):hv.y<.9?vec3(.92,.97,1.04):vec3(.42,.66,1.25)*(.75+.25*sin(uT*(3.+h*5.)+h*40.)); float cor=hw.y<.5?1.:mix(.35,.75,smoothstep(.2,.8,abs(fract(vF.x*4.)-.5)*2.)); fE=texture(tFe,vec3(vF,vCap)).rgb*lam*(.16+.95*h*h)*cor*step(hw.x,.60)*uNoche; } vec3 t=mix(vTin,vec3(1.),vid); fA.rgb*=t*t*mix(uGan[int(vCap+.5)],1.,vid); fA.rgb*=mix(1.,(.93+.13*r1.r)*(.97+.06*r2.g),1.-vid);
@@ -707,7 +713,8 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     if (this.acostumbra && this.cieloC) { const C = this.cieloC, px = (h[31] + Math.cos(h[34]) * 14 - C.x) / C.k | 0, pz = (h[32] + Math.sin(h[34]) * 14 - C.z) / C.k | 0, v = px >= 0 && pz >= 0 && px < C.w && pz < C.h ? C.d[pz * C.w + px] / 255 : .8, t = Math.min(1, Math.max(0, (v - .30) / .5)), q = 1 + (1.15 - 1.2 * t * t * (3 - 2 * t)) * (this.noche > .2 ? .45 : 1); this.ojo = this.ojo == null || e.salto ? q : this.ojo + (q - this.ojo) * Math.min(1, dt * .8); this.r.toneMappingExposure = this.expo * this.final.brillo * this.ojo; }
     // Moja rápido y seca despacio. Las gotas corren según la velocidad: quieto, para abajo; andando, para arriba y para atrás.
     if (this.meta) { const u = this.u, M = this.meta; if (u.uMojado.value !== M.moja) u.uMojado.value += Math.max(-dt * .025, Math.min(dt * .12, M.moja - u.uMojado.value)); if (u.uLluvia.value !== M.lluvia) u.uLluvia.value += Math.max(-dt * .15, Math.min(dt * .2, M.lluvia - u.uLluvia.value)); const v = Math.abs(h[5]), c = u.uCorre.value, f = v < 5 ? -.05 - .01 * v : Math.min(.55, (v - 5) * .05); c.z = f; c.x += f * dt; c.y -= Math.min(.8, v * .05) * dt; }
-    this.lluvia.cuadro(h[31], h[32], () => [...(this.sect ?? []).filter(q => q.luces && Math.hypot(q.cx - h[31], q.cz - h[32]) < 300).map(q => q.luces), ...(this.ciudad?.cerca ?? []).filter(q => q.luces && q.d < 200).flatMap(q => q.luces)], this.refugios, this.luzCambio);
+    const locales = () => [...(this.sect ?? []).filter(q => q.luces && Math.hypot(q.cx - h[31], q.cz - h[32]) < 300).map(q => q.luces), ...(this.ciudad?.cerca ?? []).filter(q => q.luces && q.d < 200).flatMap(q => q.luces)]; this.frentes.cuadro(cam.position.x, cam.position.z, noche, locales);
+    this.lluvia.cuadro(h[31], h[32], locales, this.refugios, this.luzCambio);
     this.manchas.cerrar(noche, this.u.uMojado.value); this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio, o cada tres en baja y media: cuestan mucho y casi no cambian.
     this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % (this.q.gtao ? 2 : 3) === 0; });

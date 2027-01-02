@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 11:29
-**Tarea en curso:** CI-01 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 12:34
+**Tarea en curso:** CI-02 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -26,7 +26,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-04 Lluvia | cerrada | ver historial |
 | LU-05 Cielo y aire | cerrada | ver historial |
 | LU-06 Color y nitidez | cerrada | ver historial |
-| CI-01 a CI-07 Ciudad | abiertas | |
+| CI-01 Plantas bajas | cerrada | ver historial |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
@@ -231,3 +231,14 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 | Filtro de bordes | 3 / 0,5 | no tiene | 1 pasada | 1 pasada |
 
 Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirven para ver el orden de magnitud. **Lo que cuesta en la placa gráfica no está medido**: acá no hay. Equipo: 2 núcleos, dibujo por programa. La luz que rebota y los reflejos de los autos van dentro de cada material y no se pueden apagar por separado; su costo está en LU-01 y LU-03.
+
+## CI-01
+
+- **Nada repetido**: antes cada local elegía su rubro solo, sin mirar a los demás. Ahora Blood los reparte una vez por mapa mirando a los vecinos (`shops` en edificios.blood). `pruebas/cuadras.mjs` lo controla: sobre los recorridos hay 2.936 locales y cero nombres repetidos a menos de 120 m; en ningún lado hay dos del mismo rubro pegados. Fuera de los recorridos quedan 53 nombres repetidos a menos de 120 m, en el microcentro.
+- **Más comercios**: de 14 a 20 rubros (carnicería, zapatería, óptica, florería, parrilla y lotería) y de 84 a 160 nombres, todos inventados. Dieciséis colores de pared.
+- **Volumen cerca** (`web/frentes.js`): pilares, zócalos, marcos, puertas con manija, umbrales, cajas de persiana; cajones de fruta, flores, mesas de libros, heladeras y pizarras. Hasta 30 m en media, 46 en alta, 58 en ultra; en baja no. Tres órdenes de dibujo.
+- **Persianas bajas** de noche según el rubro, con chapa, óxido, candado y ocho pintadas inventadas. El local cerrado no alumbra la vereda ni prende el cartel.
+- **Corrientes y Abasto**: más pizzerías, librerías y cafés, casi sin ferreterías, y 85 % abierto de noche (67 % en Abasto).
+- El interior con profundidad ya existía en el juego; comparado con three-interior-mapping, **me quedé con el propio**, porque muestra un local distinto por rubro y no un cubo genérico. Corregido: los objetos finos ya no se estiran tanto al mirarlos de costado, aunque en ángulos muy cerrados todavía se ve.
+- Costo, alternando versiones (mediana de procesador, 2 núcleos sin placa): media 4,9 → 4,7 ms de día y 6,3 → 6,4 de noche; alta 7,6 → 9,4 de día (una sola medida de la versión nueva) y 10,1 → 9,5 de noche. Descarga: +284 KB. Memoria de la placa: nueve láminas más; en alta son unos 50 MB, estimado.
+- Recursos: propio, hecho con Blender (`herramientas/locales.py`).
