@@ -1,5 +1,6 @@
 // El motor gráfico. Dibuja con three.js lo que calcula Blood; acá no hay reglas de juego.
 // Ejes de three.js: X = x del mapa (este), Y = altura, Z = y del mapa (sur).
+import { Bordes } from './bordes.js';
 import * as T from './three.js';
 import { bajar } from './bajar.js';
 import { Clima } from './clima.js';
@@ -31,6 +32,13 @@ const HORAS = {
   noche: { noche: 1,   calle: [.050, .036, .027], dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .26, amb: .36, frio: [1, 1, 1], rebote: [.030, .024, .022], niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.18, g: [1, .98, 1.02],   s: 1.02, brillo: [.26, 1.15], cartel: 1.0, gota: [.34, .32, .33] },
 };
 // Qué le hace el clima a esa luz.
+// Revelado de cada recorrido: color de las sombras, color de las luces, contraste y saturación. Son cambios chicos, para que cada barrio tenga su aire.
+const REVELADO = {
+  0: { s: [.985, 1, 1.03], l: [1.01, 1, .985], c: 1.03, v: 1.02 },   // Congreso–Retiro: limpio y apenas frío
+  1: { s: [1.01, 1, .99], l: [1.03, 1, .955], c: 1.05, v: 1.14 },    // La Boca: cálido y con los colores de las chapas
+  2: { s: [1.01, .985, 1.04], l: [1.03, .995, .97], c: 1.09, v: 1.07 }, // Corrientes: sombras violetas y marquesinas ámbar
+  3: { s: [1.015, 1.005, .98], l: [1.02, 1.005, .96], c: .99, v: .98 }, // Abasto–Almagro: barrio, más suave
+};
 const CLIMAS = {
   despejado: { sol: 1,   amb: 1,   lejos: 1,   gris: 0,   moja: 0, lluvia: 0, cargado: 0 },
   lluvia:    { sol: .14, amb: .74, lejos: .40, gris: .92, moja: 1, lluvia: 1, cargado: .55 },
@@ -111,7 +119,7 @@ export class Motor {
   // ── Materiales ──
   /** Le suma a un material las sombras en cascada, la luz de la calle y la niebla. `extra` puede tocar el sombreador. */
   vestir(m, { extra, dentro = 0, claves = '', clave2 = '' } = {}) {
-    if (m.userData.vestido) return m; m.userData.vestido = true;
+    if (m.userData.vestido) return m; m.userData.vestido = true; if (m.alphaTest > 0 && this.q.msaa) m.alphaToCoverage = true;
     this.csm.setupMaterial(m); const base = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => {
       base.call(m, s, r); Object.assign(s.uniforms, this.u, { uDentro: { value: dentro } });
@@ -171,7 +179,7 @@ export class Motor {
     const dir = new V3(...H.dir).normalize(); u.uSol.value.copy(dir);
     u.uNiebla.value.setRGB(...H.niebla.map((v, i) => mez(v, nube[i], g))); u.uNieblaSol.value.setRGB(...H.nsol); u.uNieblaD.value.set(H.lejos * K.lejos, noche > .9 ? 0 : 1 - g);
     { const r = H.rebote, k = mez(1, .25, g); u.uRebote.value.setRGB(r[0] * k, r[1] * k, r[2] * k); u.uFrio.value.fromArray(H.frio).lerp(new V3(1, 1, 1), g * .8); u.uSolC.value.setRGB(...H.sol).multiplyScalar(H.fuerza * K.sol); }
-    this.haces = clima === 'despejado' ? (hora === 'tarde' ? .085 : noche > .9 ? 0 : .022) : 0; u.uNubes.value = clima === 'despejado' && noche < .9 ? (hora === 'dia' ? .72 : .5) : 0; u.uCalle.value.setRGB(...H.calle).multiplyScalar(mez(1, .55, g)); this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
+    this.haces = clima === 'despejado' ? (hora === 'tarde' ? .1 : noche > .9 ? 0 : .025) : 0; u.uNubes.value = clima === 'despejado' && noche < .9 ? (hora === 'dia' ? .72 : .5) : 0; u.uCalle.value.setRGB(...H.calle).multiplyScalar(mez(1, .55, g)); this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
     this.esc.environment = noche > .9 ? this.envN : this.envD; this.esc.environmentIntensity = H.amb * K.amb;
     const cv = noche > .9 ? this.cieloVisN : this.cieloVis;
     if (cv) {
@@ -196,13 +204,14 @@ export class Motor {
     this.esc.background = cv ? null : noche > .9 ? this.fonN : this.fonD; this.esc.backgroundIntensity = noche > .9 ? .28 : 1; this.esc.backgroundRotation.set(0, 0, 0);
     this.r.toneMapping = T.ACESFilmicToneMapping; this.expo = H.exp; this.acostumbra = noche > .9 || g > .5 ? 0 : 1; this.ojo = null; this.r.toneMappingExposure = H.exp * this.final.brillo;
     for (const m of this.hitos ?? []) { if (/vidrio/.test(m.name)) continue; if (!m.userData.ilum) { m.userData.ilum = 1; m.emissive.copy(m.color).multiply(new T.Color(1, .82, .58)); m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = noche * noche * .5; }
-    if (this.tono) { this.tono.uniforms.g.value.set(...H.g.map(v => mez(v, 1, g * .7))); this.tono.uniforms.s.value = H.s * mez(1, .86, g); }
+    { const R = REVELADO[this.ramal ?? 0] ?? REVELADO[0]; if (this.tono) { const U = this.tono.uniforms, q = 1 - g * .5; U.rs.value.fromArray(R.s.map(v => 1 + (v - 1) * q)); U.rl.value.fromArray(R.l.map(v => 1 + (v - 1) * q)); U.rc.value = 1 + (R.c - 1) * q * (1 - noche); } this.vivo = R.v; }
+    if (this.tono) { this.tono.uniforms.g.value.set(...H.g.map(v => mez(v, 1, g * .7))); this.tono.uniforms.s.value = H.s * mez(1, .86, g) * (this.vivo ?? 1); }
     if (this.matCartelL) this.matCartelL.emissiveIntensity = H.cartel;
     if (this.bloom) { this.bloom.strength = H.brillo[0] * (1 + K.cargado); this.bloom.threshold = H.brillo[1]; this.bloom.radius = .55; }
     this.noche = noche; this.clima?.poner({ noche, lluvia: K.lluvia, cargado: K.cargado, gota: H.gota }, this.nivel === 'baja' ? .45 : 1); this.ajustarFinal();
   }
   /** Brillo, nitidez y grano de la imagen final. */
-  ajustarFinal(f) { Object.assign(this.final, f); this.r.toneMappingExposure = (this.expo ?? 1) * this.final.brillo * (this.ojo ?? 1); if (this.tono) { const u = this.tono.uniforms; u.n.value = this.final.nitidez; u.gr.value = this.final.grano; u.px.value.set(1 / this.cv.width, 1 / this.cv.height); } }
+  ajustarFinal(f) { Object.assign(this.final, f); this.r.toneMappingExposure = (this.expo ?? 1) * this.final.brillo * (this.ojo ?? 1); if (this.tono) { const u = this.tono.uniforms; u.n.value = this.final.nitidez * .4; u.gr.value = this.final.grano; u.px.value.set(1 / this.cv.width, 1 / this.cv.height); } }
 
   componer() {
     this.ao = null; const q = this.q, w = this.cv.width, h = this.cv.height; this.comp?.dispose?.();
@@ -213,8 +222,8 @@ export class Motor {
       g.setGBuffer(c.renderTarget1.depthTexture); g.normalRenderTarget ??= { setSize() { }, dispose() { } }; const pinta = g.render; g.render = (r, e, l, ...x) => { for (const m of [g.gtaoMaterial, g.pdMaterial, g.depthRenderMaterial]) m.uniforms.tDepth.value = this.prof = l.depthTexture; pinta.call(g, r, e, l, ...x); }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
     this.bloom = null; if (q.bloom) { this.bloom = new T.UnrealBloomPass(new T.Vector2(w >> 1, h >> 1), .2, .5, 1); c.addPass(this.bloom); }
     this.rayos = null; if (q.gtao) c.addPass(this.rayos = new Haces(this, w, h));
-    this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, s: { value: .9 }, n: { value: 0 }, gr: { value: 0 }, px: { value: new T.Vector2(.001, .001) }, t: this.u.uT }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g; uniform float s,n,gr,t; uniform vec2 px; varying vec2 u; vec3 T(vec2 o){ return max(texture2D(tDiffuse,u+o*px).rgb,0.); } void main(){ vec3 c=T(vec2(0.)); if(n>0.){ vec3 a=T(vec2(0.,1.)),b=T(vec2(0.,-1.)),e=T(vec2(1.,0.)),f=T(vec2(-1.,0.)); vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*n*1.6,lo*.92,hi*1.08); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c=c*mix(.84,1.07,smoothstep(.01,.42,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; float gn=fract(sin(dot(floor(u/px),vec2(12.9898,78.233))+fract(t)*91.7)*43758.5453)-.5; c*=1.+gn*.045*gr; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
-    c.addPass(new T.OutputPass()); if (!q.msaa) c.addPass(new T.SMAAPass(w, h));
+    this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, rs: { value: new V3(1, 1, 1) }, rl: { value: new V3(1, 1, 1) }, rc: { value: 1 }, s: { value: .9 }, n: { value: 0 }, gr: { value: 0 }, px: { value: new T.Vector2(.001, .001) }, t: this.u.uT }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g,rs,rl; uniform float s,n,gr,t,rc; uniform vec2 px; varying vec2 u; vec3 T(vec2 o){ return max(texture2D(tDiffuse,u+o*px).rgb,0.); } void main(){ vec3 c=T(vec2(0.)); if(n>0.){ vec3 a=T(vec2(0.,1.)),b=T(vec2(0.,-1.)),e=T(vec2(1.,0.)),f=T(vec2(-1.,0.)); vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*n*1.6,lo*.92,hi*1.08); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c*=mix(rs,rl,smoothstep(.02,.55,l)); c=pow(max(c,0.)/.18,vec3(rc))*.18; c=c*mix(.84,1.07,smoothstep(.01,.42,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; float gn=fract(sin(dot(floor(u/px),vec2(12.9898,78.233))+fract(t)*91.7)*43758.5453)-.5; c*=1.+gn*.045*gr; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
+    c.addPass(new T.OutputPass()); if (!q.msaa) c.addPass(new T.SMAAPass(w, h)); else if (q.gtao) c.addPass(new Bordes(w, h));
   }
 
   /** Compila lo que haya en la escena, a la vista o no, para la misma salida en la que se dibuja: si no, se compila todo dos veces. */

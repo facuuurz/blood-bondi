@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 09:37
-**Tarea en curso:** LU-06 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 11:29
+**Tarea en curso:** CI-01 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -25,7 +25,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-03 Reflejos | cerrada | ver historial |
 | LU-04 Lluvia | cerrada | ver historial |
 | LU-05 Cielo y aire | cerrada | ver historial |
-| LU-06 Color y nitidez | abierta | |
+| LU-06 Color y nitidez | cerrada | ver historial |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
@@ -210,3 +210,24 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 - Haces de luz cuando el sol asoma entre edificios (`web/haces.js`), a un cuarto de tamaño, en alta y ultra. De día casi no se notan; al atardecer sí. Los faros con niebla ya tenían su haz.
 - En ultra las nubes llevan relieve según el sol. **No es volumen de verdad**: marchar nubes en tres dimensiones era lo más caro de la parte y no lo probé.
 - Costo en alta: tres órdenes de dibujo más, solo cuando el sol está adelante. Recursos: propio; el cielo es el mismo de Poly Haven que ya estaba.
+
+## LU-06
+
+- Color: cada recorrido tiene su revelado (sombras, luces, contraste y color), medido por hora y clima. Va en el mismo paso final que ya existía; **descarté LUTPass** porque sumaba una pasada entera para lo mismo. Son cambios chicos a propósito. De noche no se sube el contraste, porque oscurecía Corrientes.
+- Bordes: el promedio de muestras se perdía contra el cielo brillante. Sumé un filtro propio de una pasada (`web/bordes.js`) en alta y ultra, y bajé el enfoque en todas las calidades.
+- Vibración, moviendo la cámara fracciones de píxel (plaza del recorrido 0, de día, 640×360, menos es mejor): antes 8,49; con SMAA 7,60; con el filtro propio 7,15; con el filtro y sin enfoque 5,85 (−31 %). En el juego el enfoque queda en 40 % de lo que era, así que el resultado final cae entre 5,85 y 7,15.
+- Los haces de LU-05 subieron apenas: probé casi el triple y a contraluz lavaban la imagen.
+
+**Costo de cada efecto de la parte 3, por calidad.** Corrientes de noche con lluvia, el peor caso. Se apaga el efecto, se mide de nuevo y se resta (`pruebas/efectos.py`). Órdenes de dibujo / milisegundos de procesador.
+
+| Efecto | Baja | Media | Alta | Ultra |
+|---|---|---|---|---|
+| Cuadro completo | 377 / 4,4 | 448 / 5,0 | 910 / 14,7 | 1030 / 16,4 |
+| Sombras | 72 / 0,5 | 100 / 1,2 | 166 / 1,4 | 191 / 0,1 |
+| Reflejo de la calle mojada | no tiene | no tiene | 271 / 1,5 | 280 / 2,9 |
+| Oclusión | no tiene | no tiene | 7 / 2,8 | 5 / 1,7 |
+| Resplandor | no tiene | 13 / 0,6 | 11 / 0 | 10 / 3,1 |
+| Haces de sol (de noche están apagados) | no tiene | no tiene | 0 | 0 |
+| Filtro de bordes | 3 / 0,5 | no tiene | 1 pasada | 1 pasada |
+
+Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirven para ver el orden de magnitud. **Lo que cuesta en la placa gráfica no está medido**: acá no hay. Equipo: 2 núcleos, dibujo por programa. La luz que rebota y los reflejos de los autos van dentro de cada material y no se pueden apagar por separado; su costo está en LU-01 y LU-03.
