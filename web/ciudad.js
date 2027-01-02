@@ -208,6 +208,9 @@ export class Ciudad {
   plano(c) { if (c.pl) return c.pl; const a = new Path2D, b = new Path2D; for (const q of c.e) { const p = q.f & 64 ? b : a; for (let i = 0; i < q.p.length; i += 2) i ? p.lineTo(q.p[i], q.p[i + 1]) : p.moveTo(q.p[0], q.p[1]); } return c.pl = [a, b]; }
   enCaja(x0, y0, x1, y1) { const l = []; for (let i = Math.floor(x0 / CH); i <= Math.floor(x1 / CH); i++) for (let j = Math.floor(y0 / CH); j <= Math.floor(y1 / CH); j++) { const c = this.partes.get(i + ',' + j); if (c) l.push(c); } return l; }
 
+  /** Esquina de dos calles, con el rumbo de la primera. */
+  esquina(a, b) { const A = this.nombres.indexOf(a), B = this.nombres.indexOf(b), en = new Set(); for (const q of this.e) if (q.n === B) { en.add(q.a); en.add(q.b); } for (const q of this.e) if (q.n === A && q.l > 45) for (const n of [q.b, q.a]) if (en.has(n)) { const s = n === q.b ? 1 : -1, j = q.p.length, t = n === q.b ? [q.p[j - 4], q.p[j - 3], q.p[j - 2], q.p[j - 1]] : [q.p[2], q.p[3], q.p[0], q.p[1]], an = Math.atan2(t[3] - t[1], t[2] - t[0]), d = this.nr[n] + 13, o = q.w / 2 - 1.45; return { x: t[2] - Math.cos(an) * d - Math.sin(an) * o, y: t[3] - Math.sin(an) * d + Math.cos(an) * o, a: an, s }; } return null; }
+
   /** Punto de la ciudad para una calle y una altura. */
   direccion(i, al) { let best = null, bd = 1e9; for (const q of this.e) { if (q.n !== i) continue; const a = Math.min(q.lo, q.hi), b = Math.max(q.lo, q.hi), d = al >= a && al <= b ? 0 : Math.min(Math.abs(al - a), Math.abs(al - b)) + 1; if (d < bd) { bd = d; best = { q, t: b > a ? Math.max(.08, Math.min(.92, (al - q.lo) / (q.hi - q.lo || 1))) : .5 }; } } return best && { ...best, falta: bd }; }
 }

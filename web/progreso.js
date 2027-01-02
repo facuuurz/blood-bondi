@@ -3,7 +3,7 @@ import { leer, guardar } from './ajustes.js';
 export const P = Object.assign({ ramales: {}, logros: [], librea: 'clasica', pasajeros: 0, noches: [], desafios: {} }, leer('progreso', {}));
 const fijar = () => guardar('progreso', P);
 export const LIBREAS = [{ id: 'clasica', pide: 0 }, { id: 'parque', a: 0x17602f, b: 0xe3b21f, techo: 0xeaf3dc, pide: 1 }, { id: 'once', a: 0x4a2789, b: 0xe06f1c, techo: 0xefe6fb, pide: 3 }, { id: 'rio', a: 0x0c7f8a, b: 0x12366b, techo: 0xdff3f3, pide: 5 }, { id: 'mostaza', a: 0x741c1c, b: 0xd9981a, techo: 0xffebb8, pide: 8 }, { id: 'rosa', a: 0x93285a, b: 0xe4889f, techo: 0xffe0e2, pide: 11 }];
-export const LOGROS = ['primera', 'santo', 'guante', 'racha', 'lluvia', 'noche', 'cuatro', 'pico', 'desafio', 'finito', 'foto', 'cien'];
+export const LOGROS = ['primera', 'santo', 'guante', 'racha', 'lluvia', 'noche', 'cuatro', 'pico', 'desafio', 'finito', 'foto', 'cien', 'trambondi'];
 export const estrellas = () => Object.values(P.ramales).reduce((a, r) => a + (r.estrellas ?? 0), 0);
 export const libreaDe = id => LIBREAS.find(l => l.id === id) ?? LIBREAS[0];
 export const elegirLibrea = id => { const l = libreaDe(id); if (estrellas() < l.pide) return false; P.librea = id; fijar(); return true; };

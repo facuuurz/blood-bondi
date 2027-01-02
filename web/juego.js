@@ -27,6 +27,9 @@ const GUIAS = { celeste: { fl: 0x35b6ff, css: '#2f9be8', listo: 0x3fe07a }, amba
 const vistas = () => { if (!F || F.buffer !== mem.buffer) { F = new Float32Array(mem.buffer, G); U = new Uint32Array(mem.buffer, G); } };
 const hud = () => { vistas(); return F.subarray(OF.hud.p, OF.hud.p + 256); };
 
+// La chance es 0,00001 %: una vez cada diez millones de viajes se prende fuego el tuyo.
+let fuegoP = null; function quemarse(si) { if (fuegoP) { mot.bus.remove(fuegoP); fuegoP = null; } if (!si) return; fuegoP = (mot.escena.tb ??= new mot.TramBondi(mot)).armar(0, 0, 0, true); mot.bus.add(fuegoP); setTimeout(() => jugando && avisar(t('tuFuego'), 7000), 6000); }
+
 // ── Avisos ──
 let avT, evT, avHasta = 0; const lector = x => { $('lector').textContent = x; };
 function avisar(x, ms = 2200) { nCajas = 0; const a = $('aviso'); a.textContent = x; a.style.opacity = 1; lector(x); clearTimeout(avT); avT = setTimeout(() => a.style.opacity = 0, ms); avHasta = performance.now() + ms; }
@@ -115,14 +118,17 @@ $('cSi').onclick = e => { decidir(1); e.currentTarget.blur(); }; $('cNo').onclic
 let suc = { lista: [], gente: [], fiestas: [], bares: [] }, tCanto = 0, tCom = 0, tCalle = 6, tDesc = 25, ruidos = [], nRu = 0;
 const COMENTA = { pozo: 12, caños: 12, asfalto: 12, marcha: 13, choque: 14, moto: 14, pelea: 15 };
 /** El pasaje comenta lo que ve y la calle hace su ruido. */
-function calleViva(h, dt) {
+let tSalu = 4, saludos = 0; function calleViva(h, dt) {
   tCanto -= dt; tCom -= dt; for (const s of suc.lista) {
     const ds = s.s - h[93], d = Math.hypot(s.x - h[31], s.y - h[32]); if (s.corta && !s.aviso && ds < 150 && ds > -40) { s.aviso = 1; avisar(t(s.tipo === 'marcha' ? 'desvioMarcha' : 'desvioObra') + (s.salteadas.length ? ' ' + t('desvioParada', { p: s.salteadas.join(', ') }) : ''), 6500); setTimeout(() => jugando && E.remark(G, 26, 0, 0, 0, 1, 0), 2600); }
+    if (s.tipo === 'trambondi') { if (!s.dicho && d < 46) { s.dicho = 1; avisar(t('tramFuego'), 5200); if (Pr.logro('trambondi')) setTimeout(() => jugando && tostada(t('nuevoL', { x: t('a_trambondi') })), 2200); } continue; }
     if (!s.dicho && tCom <= 0 && d < 42) { s.dicho = 1; tCom = 4; E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); } 
     if (tCanto <= 0 && d < 38 && (s.tipo === 'marcha' || s.tipo === 'pelea')) { tCanto = 9; E.remark(G, s.tipo === 'marcha' ? 29 : 30, s.x, s.y, 2.1, 0, Math.random() * 10 | 0); }
   }
   // Cada tanto alguien de la calle le grita a otro: un auto parado o un vecino.
   if ((tCalle -= dt) <= 0) { const cerca = []; for (let i = 0; i < 150; i++) { const o = OF.cars.p + i * 32, d = Math.hypot(F[o + 2] - h[31], F[o + 3] - h[32]); if (U[o] && d > 5 && d < 30) cerca.push([F[o + 2], F[o + 3], 1.9, i % 10]); } for (const p of suc.gente) { const d = Math.hypot(p.x - h[31], p.y - h[32]); if (d > 4 && d < 24 && !p.baila) cerca.push([p.x, p.y, 2.2, p.quien]); } tCalle = 3; if (cerca.length) { const [x, y, z, q] = cerca[Math.random() * cerca.length | 0]; E.remark(G, 31, x, y, z, 0, q); tCalle = 24 + Math.random() * 22; } }
+  // Otro de la 1010 que viene de frente: luces y bocinazo, como entre compañeros.
+  if ((tSalu -= dt) <= 0) { tSalu = .25; for (let i = 0; i < 150; i++) { const o = OF.cars.p + i * 32; if (U[o] !== 1 || U[o + 1] !== 7 || U[o + 11] !== 0x1b3f93) continue; const dx = F[o + 2] - h[31], dy = F[o + 3] - h[32], f = dx * Math.cos(h[34]) + dy * Math.sin(h[34]), l = Math.abs(-dx * Math.sin(h[34]) + dy * Math.cos(h[34])); if (f > 8 && f < 34 && l < 13 && Math.cos(F[o + 4] - h[34]) < -.7) { tSalu = 22; mot.saluda = { i, t: mot.reloj + 1.1 }; S.saludo(); if (!saludos++) avisar(t('saludo'), 2600); break; } } }
   // Los descansos: al chofer si va lento o porque sí, y entre los que viajan.
   if ((tDesc -= dt) <= 0) { tDesc = 38 + Math.random() * 35; const k = Math.random() < .55 ? 32 : 33; if (h[2] > 2 && !h[33] && h[120] < 1 && frases(k).length) E.remark(G, k, 0, 0, 0, 1, 0); }
   for (const b of suc.fiestas) if (!b.dicho && tCom <= 0 && Math.hypot(b.x - h[31], b.y - h[32]) < 26) { b.dicho = 1; tCom = 6; E.remark(G, 16, 0, 0, 0, 1, 0); } if (viaje.clima === 'lluvia' && !suc.llueve && tCom <= 0 && h[93] > 160) { suc.llueve = 1; tCom = 5; E.remark(G, 17, 0, 0, 0, 1, 0); }
@@ -175,7 +181,7 @@ async function empezar(juega, ramal = viaje.ramal, op = {}) {
   try {
     const R = RAMALES[ramal], modo = op.modo ?? elegido.modo, hora = op.hora ?? (elegido.hora === 'auto' ? R.noche ? 'noche' : 'dia' : elegido.hora), clima = op.clima ?? elegido.clima, semilla = op.semilla ?? (Math.random() * 2 ** 31 | 0);
     viaje = { ramal, modo, hora, clima, semilla, des: op.des }; if (juega) { S.prender(); S.dormir(false); } if (!MAPAS[R.mapa]?.bin) { $('espera').hidden = false; try { await traerMapa(R.mapa); } catch { tostada(t('noCarga')); return; } finally { $('espera').hidden = true; } }
-    ponerMapa(R.mapa); if (R.casa) await ponerCiudad.va; suc = armarSucesos(MAPAS[R.mapa], R.rec ?? MAPAS[R.mapa].recorridos[R.i], { semilla, noche: hora === 'noche' }); rec = suc.rec; tCanto = tCom = 0; mot.escena.poner(suc, mot.modelos); if (!rec.traza) { rec.traza = new Path2D; for (let i = 0; i < rec.p.length; i += 3) rec.traza.lineTo(rec.p[i], rec.p[i + 1]); }
+    ponerMapa(R.mapa); if (R.casa) await ponerCiudad.va; else if (juega) await Promise.race([ponerCiudad.va, new Promise(r => setTimeout(r, 2500))]); suc = armarSucesos(MAPAS[R.mapa], R.rec ?? MAPAS[R.mapa].recorridos[R.i], { semilla, noche: hora === 'noche', fijos: [ciudad?.esquina('Av. La Plata', 'Av. Rivadavia')].filter(Boolean), tram: op.tram }); quemarse(op.tram === 2 || juega && Math.random() < 1e-7); rec = suc.rec; tCanto = tCom = 0; mot.escena.poner(suc, mot.modelos); if (!rec.traza) { rec.traza = new Path2D; for (let i = 0; i < rec.p.length; i += 3) rec.traza.lineTo(rec.p[i], rec.p[i + 1]); }
     vistas(); const q = OF.route; F.set(rec.p, q.p); U[32 + q.i] = rec.p.length / 3; rec.paradas.forEach((p, i) => F.set([p.s, p.x, p.y, p.a], OF.halts.p + i * 4)); U[32 + OF.halts.i] = rec.paradas.length; rec.cruces.forEach((c, i) => { const o = OF.crosses.p + i * 3; F[o] = c[0]; U[o + 1] = c[1]; U[o + 2] = c[2]; }); U[32 + OF.crosses.i] = rec.cruces.length;
     // Onda verde a lo largo del recorrido.
     rec.cruces.forEach(c => { F[OF.nodes.p + c[1] * 5 + 4] = (((3 - c[0] / 7.5 + (c[2] ? 15 : 0)) % 30) + 30) % 30; });

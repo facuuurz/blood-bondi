@@ -5,6 +5,7 @@ import { bajar } from './bajar.js';
 import { Clima } from './clima.js';
 import { Escena } from './escena.js';
 import { Cabina } from './cabina.js';
+import { Carteles, TramBondi } from './flota.js';
 import { piezas, fusionar, cuerpoDeSombra, Sombras, subir } from './fusion.js';
 
 const V3 = T.Vector3, M4 = T.Matrix4, Q = T.Quaternion;
@@ -178,7 +179,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR;
   }
 
@@ -523,15 +524,16 @@ export class Motor {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=ruedaN(objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(eje.w>.5) transformed=eje.xyz+ruedaN(transformed-eje.xyz);');
   }
   autosEn(c, h, noche, dt = 0) {
-    const X = this.tmpA ??= { m: new M4(), q: new Q(), p: new V3(), u: new V3(1, 1, 1) }, moja = this.u.uMojado.value, cx = this.cam.position.x, cz = this.cam.position.z, lejos = this.csm.maxFar + 30; for (const t of this.autos) { t.n = 0; for (const k of t) k.n = 0; }
+    const X = this.tmpA ??= { m: new M4(), q: new Q(), p: new V3(), u: new V3(1, 1, 1) }, moja = this.u.uMojado.value, cx = this.cam.position.x, cz = this.cam.position.z, lejos = this.csm.maxFar + 30; this.rotulos.empezar(); for (const t of this.autos) { t.n = 0; for (const k of t) k.n = 0; }
     for (let i = 0; i < c.n; i++) {
       const o = i * c.w, st = c.u[o]; if (!st) continue; const t = this.autos[c.u[o + 1] % 8]; if (!t) continue; const x = c.f[o + 2], z = c.f[o + 3], d = Math.hypot(x - cx, z - cz), k = t.find(k => k.lod === (t.hayL && d > 60 ? 1 : 0)) ?? t[0]; 
       // La carrocería cabecea al frenar y se recuesta al doblar; las motos se meten en la curva.
       const Y = (this.cuerpo ??= Array.from({ length: 150 }, () => ({ v: 0, p: 0, r: 0 })))[i], v = c.f[o + 8], moto = c.u[o + 1] === 6, g = Math.min(1, dt * 7); if (dt > 0) { const ac = st === 1 ? Math.max(-9, Math.min(9, (v - Y.v) / dt)) : 0; Y.v = v; Y.p += (Math.max(-.030, Math.min(.018, ac * .0045)) - Y.p) * g * .6; Y.r += ((st === 1 ? c.f[o + 31] * Math.min(v, 9) * (moto ? .075 : -.0065) : 0) - Y.r) * g; }
-      X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (t.sombra && d < lejos) X.m.toArray(t.ms.array, t.n++ * 16);
-      const est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2, fr = c.f[o + 12] > .5, v1 = est ? .02 : fr || ch ? 3.2 : noche * .8 + .02, v2 = est ? .02 : noche > .1 || moja ? 2 + noche * 3 : .12, col = this.tmpK ??= new T.Color();
+      X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (c.u[o + 1] === 7 && d < 130) this.rotulos.sumar(X.m, c.u[o + 11]); if (t.sombra && d < lejos) X.m.toArray(t.ms.array, t.n++ * 16);
+      const est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2, fr = c.f[o + 12] > .5, v1 = est ? .02 : fr || ch ? 3.2 : noche * .8 + .02, v2 = this.saluda?.i === i && this.reloj < this.saluda.t ? (Math.floor(this.reloj * 7) % 2 ? 9 : .1) : est ? .02 : noche > .1 || moja ? 2 + noche * 3 : .12, col = this.tmpK ??= new T.Color();
       for (const q of k.m) { if (q.luz) q.m.instanceColor.array.fill(q.luz === 1 ? v1 : v2, k.n * 3, k.n * 3 + 3); else if (q.pint) col.setHex(c.u[o + 11]).toArray(q.m.instanceColor.array, k.n * 3); } k.n++;
     }
+    this.rotulos.cerrar(noche);
     // Los autos de un choque, que no manejan: quedan cruzados y con las balizas prendidas.
     for (const [x, z, a, kind, color, roll] of this.escena?.autos ?? []) { if (Math.hypot(x - cx, z - cz) > 160) continue; const t = this.autos[kind], k = t.find(k => !k.lod) ?? t[0]; if (k.n >= 150) continue; X.m.compose(X.p.set(x, roll ? .25 : 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(roll ?? 0, -a, 0, 'YXZ')), X.u); X.m.toArray(k.matriz.array, k.n * 16); if (t.sombra && t.n < 150) X.m.toArray(t.ms.array, t.n++ * 16); const b = Math.floor(this.reloj * 2.4) % 2 ? 4 : .05; for (const q of k.m) { if (q.luz) q.m.instanceColor.array.fill(b, k.n * 3, k.n * 3 + 3); else if (q.pint) (this.tmpK ??= new T.Color()).setHex(color).toArray(q.m.instanceColor.array, k.n * 3); } if (k.gira) k.giro.array.fill(0, k.n * 2, k.n * 2 + 2); k.n++; }
     for (const t of this.autos) { for (const k of t) { subir(k.matriz, k.n); if (k.gira) subir(k.giro, k.n); for (const q of k.m) { q.m.count = k.n; q.m.visible = k.n > 0; if (q.m.instanceColor) subir(q.m.instanceColor, k.n); } } if (t.sombra) { t.sombra.count = t.n; subir(t.ms, t.n); } }

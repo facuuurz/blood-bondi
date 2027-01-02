@@ -49,6 +49,8 @@ export function bocina(si = true) {
   const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 6.3; vg.gain.value = 1.6; vib.connect(vg); o.forEach(x => vg.connect(x.frequency)); vib.start(t); o.push(vib); const s = ac.createBufferSource(), sg = ac.createGain(), sf = ac.createBiquadFilter(); s.buffer = ruidoB; s.loop = true; sf.type = 'bandpass'; sf.frequency.value = 1500; sg.gain.value = .05; s.connect(sf); sf.connect(sg); sg.connect(g); s.start(t); o.push(s);
   mz.connect(ws); ws.connect(f1); f1.connect(f2); f2.connect(hp); hp.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.30, t + .05); g.gain.setTargetAtTime(.24, t + .08, .1); g.connect(canal.efectos); corneta = { g, o };
 }
+/** Dos toques cortos de un compañero que viene de frente. */
+export function saludo() { if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .05; for (const [d, l] of [[0, .13], [.2, .3]]) for (const f of [262, 330, 392]) nota(f, t + d, l, .05, { tipo: 'sawtooth', a: .02, corte: 2200, pan: -.45 }); }
 /** El timbre de bajada: la campanilla eléctrica de arriba de la puerta. */
 const timbre = () => { const t = ac.currentTime; for (let i = 0; i < 15; i++) for (const [f, v] of [[1870, .05], [2790, .034], [4310, .016]]) nota(f, t + i * .043, .16, v * (1 - i * .025), { tipo: 'sine', a: .002 }); };
 const bocinazo = pan => { const t = ac.currentTime, f = 330 + Math.random() * 130, n = Math.random() < .4 ? 2 : 1; for (let i = 0; i < n; i++) for (const k of [1, 1.26]) nota(f * k, t + i * .24, n > 1 ? .18 : .5, .05, { tipo: 'sawtooth', pan, corte: 2400 }); };
