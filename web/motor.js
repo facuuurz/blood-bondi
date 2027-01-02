@@ -4,6 +4,7 @@ import * as T from './three.js';
 import { bajar } from './bajar.js';
 import { Clima } from './clima.js';
 import { Escena } from './escena.js';
+import { Cabina } from './cabina.js';
 import { piezas, fusionar, cuerpoDeSombra, Sombras, subir } from './fusion.js';
 
 const V3 = T.Vector3, M4 = T.Matrix4, Q = T.Quaternion;
@@ -177,7 +178,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.armarAutos(); this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR;
   }
 
@@ -498,6 +499,7 @@ export class Motor {
     if (N.colgantes) N.colgantes.rotation.x = h[91] * .5; if (N.flecos) N.flecos.rotation.x = h[91] * .12; if (this.techo) this.techo.visible = vista !== 2; this.somBus[0].userData.si = vista !== 2; this.somBus[1].userData.si = vista === 2;
     const emi = (n, c, v) => this.mb[n]?.forEach(m => { m.emissive.set(c); m.emissiveIntensity = v; }); emi('luz_freno', 0xff1206, h[94] ? 3.2 : noche * .7); emi('faro', 0xfff0d2, noche > .1 || this.u.uMojado.value ? 1.5 + noche * 2.5 : .15); emi('luz_interior', 0xfff2de, Math.max(.05, noche * 1.6)); emi('tablero_luces', 0xffa040, noche > .3 ? 1.4 : .4); emi('pantalla', 0x66ffa0, .8);
     const gi = Math.floor(this.reloj * 2.6) % 2; emi('luz_giro_izq', 0xff8a10, h[37] < -.45 && gi ? 3 : 0); emi('luz_giro_der', 0xff8a10, (h[37] > .45 || h[33]) && gi ? 3 : 0); this.luzInt.forEach(l => l.intensity = noche * 3.2);
+    this.cabina.cuadro(h, vista, dt, this.manos !== false);
     // Cámara.
     const cam = this.cam; cam.position.set(h[22], h[24], h[23]); cam.up.set(...(vista === 0 ? [h[28], h[30], h[29]] : [0, 1, 0])); cam.lookAt(h[22] + h[25], h[24] + h[27], h[23] + h[26]); cam.fov = e.fov; cam.near = vista === 0 ? .06 : .25; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.escena.cuadro(h, e.mem.f, e.mem.u, e.mem.props, dt); { const [I, n] = this.escena.sumar(e.inst, e.n, h); this.gente.poner?.(I, n, h, dt); } this.chicos(e, h);

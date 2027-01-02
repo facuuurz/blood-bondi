@@ -127,9 +127,11 @@ pub fn draw(mut g: G, view: u32) -> u32 {
     let qx = sin(g.clock * 67.0) * sh * 0.1
     let qz = sin(g.clock * 81.0) * sh * 0.08
     if view == 0 {
-        let e = world(g, v3(3.92 + qx - g.pitch * 1.2, -0.62, 2.20 + qz))
-        let a = g.look
-        let d = aim(g, v3(cos(a), sin(a), -0.075))
+        // La cabeza del chofer se va para adelante al frenar y para afuera en la curva.
+        let sway: f32 = if g.calm == 1 { 0.0 } else { 1.0 }
+        let e = world(g, v3(3.63 + qx - g.pitch * 1.7 * sway, -0.60 - g.roll * 0.95 * sway, 2.13 + qz + g.bobv * 0.18 * sway))
+        let a = g.look + 0.075
+        let d = aim(g, v3(cos(a), sin(a), -0.205 + g.pitch * 0.25 * sway))
         cam(mut g, e, d, 22)
     } else if view == 1 {
         let a = g.cama
