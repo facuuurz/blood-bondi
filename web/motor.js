@@ -625,7 +625,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); this.miraE.poner(c); this.tamizar('espejo'); this.mostrar('espejo'); this.contar(true); const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; this.mostrar('imagen'); this.contar(false); }
     this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.
-    this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % 2 === 0; });
+    this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % (this.q.gtao ? 2 : 3) === 0; });
     this.sombrear();
     if (this.q.reflejos && this.u.uMojado.value > .5) { this.tamizar('reflejo'); this.mostrar('reflejo'); this.reflejar(); this.mostrar('imagen'); } else this.u.uReflejo.value = 0;
     this.comp.render(dt); return cam;

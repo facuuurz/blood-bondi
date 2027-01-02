@@ -27,7 +27,7 @@ export class Lista {
 export class Sombrario {
   constructor(mot, piezas, max, padre) {
     this.listas = mot.csm.lights.map(() => new Lista(max)); this.m = [];
-    mot.csm.lights.forEach((luz, i) => { const L = this.listas[i]; for (const [g, mt] of piezas) { const m = mot.sombras.muchas(g, L.at, max); if (mt) m.material = mt; m.onBeforeShadow = (r, o, c, cs) => { m.count = cs === luz.shadow.camera ? L.n : 0; }; m.onAfterShadow = () => { m.count = 1; }; m.count = 1; padre.add(m); this.m.push(m); } });
+    mot.csm.lights.forEach((luz, i) => { const L = this.listas[i]; for (const [g, mt] of piezas) { const m = mot.sombras.muchas(g, L.at, max); if (mt) m.material = mt; m.onBeforeShadow = () => { m.count = L.n; }; m.userData.luz = luz; m.userData.lista = L; padre.add(m); this.m.push(m); } });
   }
 }
 

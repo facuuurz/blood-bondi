@@ -32,7 +32,9 @@ export function cuerpoDeSombra(l) { const q = l.filter(p => !p.mt.transparent &&
 
 /** Lleva la cuenta de los cuerpos que solo existen mientras se dibujan las sombras. */
 export class Sombras {
-  constructor(r) { this.l = new Set(); const sm = r.shadowMap, de = sm.render; sm.render = (...a) => { if (!sm.autoUpdate && !sm.needsUpdate) return; for (const m of this.l) m.visible = m.userData.si !== false && m.count !== 0; de.apply(sm, a); for (const m of this.l) m.visible = false; }; }
+  constructor(r) { this.l = new Set(); const sm = r.shadowMap, de = sm.render; sm.render = (...a) => { if (!sm.autoUpdate && !sm.needsUpdate) return; const [luces, ...x] = a, pide = sm.needsUpdate;
+      // Cada cascada va por separado, con los cuerpos que le tocan: recorrerlos en todas costaba más que dibujarlos.
+      for (const l of luces) { if (!l.shadow || (!l.shadow.autoUpdate && !l.shadow.needsUpdate)) continue; for (const m of this.l) { const c = m.userData.luz; m.visible = m.userData.si !== false && (c ? c === l && m.userData.lista.n > 0 : m.count !== 0); } sm.needsUpdate = pide; de.call(sm, [l], ...x); } for (const m of this.l) m.visible = false; }; }
   malla(g) { const m = new T.Mesh(g, MT_SOMBRA); return this.alta(m); }
   muchas(g, matriz, max) { const m = new T.InstancedMesh(g, MT_SOMBRA, 1); m.instanceMatrix = matriz; m.count = 0; m.frustumCulled = false; m.max = max; return this.alta(m); }
   alta(m) { m.castShadow = true; m.visible = false; this.l.add(m); return m; }

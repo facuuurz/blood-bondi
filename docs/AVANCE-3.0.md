@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 04:33
-**Tarea en curso:** BA-01
+**Último avance:** 2027-01-02 07:08
+**Tarea en curso:** LU-01 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -15,12 +15,140 @@ Todavía no hay. Lo escribe quien termina su sesión.
 
 | Tarea | Estado | Commit |
 |---|---|---|
-| BA-01 Capturas y medición | en curso | |
-| BA-02 Bajar el costo | abierta | |
-| BA-03 Errores visibles | abierta | |
-| CH-01 a CH-07 Chofer | abiertas | |
-| LU-01 a LU-06 Luz y lluvia | abiertas | |
+| BA-01 Capturas y medición | cerrada | este |
+| BA-02 Bajar el costo | cerrada | este |
+| BA-03 Errores visibles | cerrada | este |
+| CH-01 Elegir el chofer | prueba mostrada, **espera respuesta** (A: Male_Adult_14; B: Male_Adult_08) | |
+| CH-02 a CH-07 Chofer | abiertas | |
+| LU-01 Día y atardecer | en curso | |
+| LU-02 a LU-06 Noche, reflejos, lluvia, cielo y color | abiertas | |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
+
+## Tomas de referencia (BA-01)
+
+`python3 pruebas/capturas.py CARPETA` saca siempre las mismas diez fotos: cámara, recorrido, hora, clima, semilla y hasta el azar de la página están fijos, y cada toma arranca con la página recién cargada. Dos corridas separadas dan el mismo archivo, byte por byte (columna `huella` de `datos.json`). Con `--medir` cuenta el costo sin dibujar.
+
+Foto real para comparar cada una. Son solo enlaces: no se copian al repositorio.
+
+| Toma | Recorrido, hora y clima | Referencia real |
+|---|---|---|
+| abasto | Abasto–Almagro, día | https://commons.wikimedia.org/wiki/File:Buenos_Aires_-_Avenida_Corrientes_-_Abasto_shopping.jpg |
+| congreso | Congreso–Retiro, día | https://commons.wikimedia.org/wiki/File:Congreso_Buenos_Aires_(112308).jpg |
+| paseo_colon | Plaza de Mayo–La Boca, atardecer | https://www.encirclephotos.com/gallery/encircle-buenos-aires-argentina/ (Paseo Colón 850) |
+| corrientes_noche | Corrientes, noche | https://www.locationscout.net/argentina/62101-avenida-corrientes-buenos-aires |
+| corrientes_lluvia | Corrientes, noche con lluvia | https://www.interpatagonia.com/buenosaires/obelisco-9-de-julio-avenue-and-corrientes-buenos-aires.html (avenida iluminada; falta una con piso mojado) |
+| caminito | La Boca, día | https://commons.wikimedia.org/wiki/File:Caminito_Buenos_Aires_Argentina.jpg |
+| cabina_dia, cabina_lluvia | Cabina | https://www.cronista.com/informacion-gral/tiktok-el-colectivero-viral-que-le-alegra-los-dias-a-sus-pasajeros-y-a-sus-seguidores-en-la-red-social |
+| parada | Parada con gente | https://buenosaires.gob.ar/centro-de-trasbordo-flores |
+| chofer | Chofer de frente | https://www.lavozdesanjusto.com.ar/kuki-el-colectivero-que-es-cable-a-tierra-para-sus-pasajeros-126725 |
+
+Los enlaces salieron de búsquedas; desde acá no se pueden ver las imágenes en pantalla, así que conviene que una persona confirme que cada foto sirve. Falta una buena referencia de Corrientes con el piso mojado.
+
+## Costo: arranque de la 3.0 → cierre de la parte 1 (BA-02)
+
+Equipo de medición: entorno sin placa de video (SwiftShader), 2 núcleos, 1280×720. Por eso valen las órdenes, los triángulos y el tiempo de procesador; no hay cuadros por segundo reales. Falta medir en una compu con placa.
+
+**Baja**
+
+| Toma | Órdenes de dibujo | Triángulos (M) |
+|---|---|---|
+| abasto | 383 → 293 | 2.10 → 0.97 |
+| congreso | 389 → 291 | 2.03 → 1.12 |
+| paseo_colon | 403 → 326 | 2.57 → 1.17 |
+| corrientes_noche | 474 → 383 | 2.04 → 1.13 |
+| corrientes_lluvia | 475 → 384 | 2.06 → 1.16 |
+| caminito | 315 → 247 | 2.11 → 0.99 |
+| cabina_dia | 462 → 323 | 2.27 → 0.97 |
+| cabina_lluvia | 397 → 310 | 2.23 → 1.30 |
+| parada | 296 → 257 | 2.14 → 1.13 |
+| chofer | 374 → 275 | 2.01 → 0.89 |
+| **Promedio** | **-22 %** | **-50 %** |
+
+Programas de sombreado: 188 → 104. Texturas: 559 → 574 MB. Geometría: 36 → 37 MB.
+
+**Media**
+
+| Toma | Órdenes de dibujo | Triángulos (M) |
+|---|---|---|
+| abasto | 459 → 367 | 2.73 → 1.32 |
+| congreso | 449 → 371 | 2.53 → 1.52 |
+| paseo_colon | 493 → 417 | 3.33 → 1.64 |
+| corrientes_noche | 543 → 458 | 2.65 → 1.53 |
+| corrientes_lluvia | 564 → 469 | 2.70 → 1.56 |
+| caminito | 443 → 345 | 2.91 → 1.44 |
+| cabina_dia | 559 → 421 | 3.13 → 1.49 |
+| cabina_lluvia | 510 → 412 | 2.86 → 1.79 |
+| parada | 366 → 328 | 2.67 → 1.48 |
+| chofer | 434 → 343 | 2.77 → 1.33 |
+| **Promedio** | **-18 %** | **-47 %** |
+
+Programas de sombreado: 192 → 109. Texturas: 948 → 956 MB. Geometría: 43 → 43 MB.
+
+**Alta**
+
+| Toma | Órdenes de dibujo | Triángulos (M) |
+|---|---|---|
+| abasto | 796 → 406 | 4.85 → 1.66 |
+| congreso | 841 → 442 | 4.89 → 1.99 |
+| paseo_colon | 884 → 488 | 6.01 → 2.13 |
+| corrientes_noche | 1071 → 545 | 5.30 → 2.06 |
+| corrientes_lluvia | 1492 → 816 | 6.73 → 2.59 |
+| caminito | 788 → 415 | 4.97 → 1.71 |
+| cabina_dia | 1043 → 565 | 5.64 → 2.14 |
+| cabina_lluvia | 1303 → 715 | 6.75 → 3.12 |
+| parada | 636 → 371 | 4.82 → 1.81 |
+| chofer | 781 → 407 | 5.03 → 1.78 |
+| **Promedio** | **-46 %** | **-62 %** |
+
+Programas de sombreado: 198 → 112. Texturas: 975 → 979 MB. Geometría: 47 → 47 MB.
+
+**Ultra**
+
+| Toma | Órdenes de dibujo | Triángulos (M) |
+|---|---|---|
+| abasto | 820 → 446 | 5.03 → 1.89 |
+| congreso | 1001 → 541 | 5.77 → 2.55 |
+| paseo_colon | 1002 → 559 | 6.15 → 2.39 |
+| corrientes_noche | 1238 → 647 | 6.23 → 2.58 |
+| corrientes_lluvia | 1774 → 932 | 7.96 → 3.15 |
+| caminito | 810 → 433 | 5.10 → 1.93 |
+| cabina_dia | 1087 → 591 | 5.82 → 2.34 |
+| cabina_lluvia | 1514 → 829 | 8.02 → 3.70 |
+| parada | 684 → 404 | 5.10 → 2.03 |
+| chofer | 826 → 439 | 5.15 → 1.93 |
+| **Promedio** | **-46 %** | **-59 %** |
+
+Programas de sombreado: 198 → 112. Texturas: 1119 → 1123 MB. Geometría: 53 → 54 MB.
+
+Tiempo de procesador por cuadro, medido aparte, alternando versiones y sin nada más corriendo (600 cuadros; mediana de dos corridas de día y dos de noche):
+
+| Calidad | Antes (ms) | Ahora (ms) |
+|---|---|---|
+| Baja | 4,3 | 3,7 |
+| Media | 5,3 | 4,3 |
+| Alta (promedio de las diez tomas) | 12,3 | 7,4 |
+| Ultra (promedio de las diez tomas) | 11,8 | 10,2 |
+
+### Qué se hizo
+
+- `web/vistas.js`: árboles, postes, autos y gente se eligen por lo que ve cada pasada (imagen, espejo, reflejo) y por cascada de sombra. Antes se dibujaban todos, también los de atrás de la cámara.
+- La oclusión de ambiente usa la profundidad de la imagen ya dibujada. Antes dibujaba la ciudad entera otra vez. De paso apareció la sombra de contacto abajo del colectivo.
+- Cada vehículo pasó de unas siete mallas a una lejos y tres cerca. Los vidrios de cerca dejan ver los asientos.
+- Los sombreadores se compilan una sola vez y durante la carga: de 198 a 112. En 30 cuadras de los recorridos 0 y 2 no se compila ninguno; en el 1, uno.
+- Los nombres de las calles suben a la placa de a un renglón.
+- Comparado y descartado: unir también las cubiertas con el resto del auto (pierden el dibujo) y vidrios opacos (se veía peor).
+
+### Errores visibles corregidos (BA-03)
+
+- Postes, semáforos, árboles, carteles, edificios, toldos y otros vehículos se deshacen de a poco si quedan entre la cámara y el colectivo. Revisado en unas 30 cuadras de cada recorrido (`pruebas/manejo.py`), con una foto cada 126 metros.
+- El humo es una nube suave que se apaga contra el piso.
+- La vereda tiembla un tercio menos a media distancia.
+- Ya no flotan el foco ni el resplandor del semáforo.
+- Encontrado y pendiente para CO-02: la patente estirada en la parte de atrás de los otros colectivos.
+
+Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto por parte y por pasada) y `pruebas/manejo.py`.
+
+**Sin comprobar:** placa de video real, teléfono, sin conexión y sonido.
