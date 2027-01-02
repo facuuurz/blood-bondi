@@ -28,21 +28,26 @@ const hud = () => { vistas(); return F.subarray(OF.hud.p, OF.hud.p + 256); };
 
 // ── Avisos ──
 let avT, evT, avHasta = 0; const lector = x => { $('lector').textContent = x; };
-function avisar(x, ms = 2200) { const a = $('aviso'); a.textContent = x; a.style.opacity = 1; lector(x); clearTimeout(avT); avT = setTimeout(() => a.style.opacity = 0, ms); avHasta = performance.now() + ms; }
+function avisar(x, ms = 2200) { nCajas = 0; const a = $('aviso'); a.textContent = x; a.style.opacity = 1; lector(x); clearTimeout(avT); avT = setTimeout(() => a.style.opacity = 0, ms); avHasta = performance.now() + ms; }
 function evento(x, mal) { const a = $('evento'); a.textContent = x; a.className = mal ? 'mal' : ''; salta(a, 'aparece'); a.style.opacity = 1; clearTimeout(evT); evT = setTimeout(() => a.style.opacity = 0, 1500); }
 function tostada(x, ms = 4200) { const d = el('div', { textContent: x }); $('tostadas').append(d); setTimeout(() => d.remove(), ms); }
 
 /** Ubica los avisos: entre el cartel y los botones si entran, y si no, abajo del cartel. */
-function acomodar(W) { const i = document.querySelector('.izq').getBoundingClientRect(), d = $('derecha').getBoundingClientRect(), s = $('centro').style, g = d.left - i.right; if (!i.width) return; if (g >= 230) { s.left = (i.right + d.left) / 2 + 'px'; s.top = i.top + 'px'; s.maxWidth = g - 24 + 'px'; } else { s.left = W / 2 + 'px'; s.top = i.bottom + 10 + 'px'; s.maxWidth = Math.min(W - 24, 2 * (d.left - W / 2) - 16) + 'px'; } }
+function acomodar(W) { const i = document.querySelector('.izq').getBoundingClientRect(), d = $('derecha').getBoundingClientRect(), s = $('centro').style, g = d.left - i.right; if (!i.width) return; if (g >= 230) { s.left = (i.right + d.left) / 2 + 'px'; s.top = i.top + 'px'; s.maxWidth = g - 24 + 'px'; } else { s.left = (i.left + d.left - 8) / 2 + 'px'; s.top = i.bottom + 8 + 'px'; s.maxWidth = d.left - 8 - i.left + 'px'; } }
 // ── Globos ──
 const globos = [...Array(6)].map(() => { const d = el('div', { hidden: true }); $('globos').append(d); return d; }); let cajas = [], nCajas = 0, piso = 600;
+const MANDA = new Set([1, 19, 20, 21, 24, 25, 26]), CHARLA = { poca: 3, normal: MOVIL ? 1 : .75, mucha: .2 };
+/** Parte una frase larga en oraciones, para mostrar de a una mientras se dice. */
+const partes = x => { if (x.length < 62) return [x]; const o = []; for (const q of x.match(/[^.!?]+[.!?]+\s*/g) ?? [x]) { if (o.length && (o.at(-1).length < 26 || q.trim().length < 14)) o[o.length - 1] += q; else o.push(q); } return o.map(q => q.trim()); };
 const GRITA = new Set([0, 1, 2, 6, 8, 10, 15, 18, 21, 28, 29, 30, 31]), ENOJO = new Set([0, 1, 2, 6, 10, 18, 21, 30, 31]);
 function dibujarGlobos(h, W, H) {
-  if (nCajas++ % 20 === 0) { acomodar(W); piso = $('velo').getBoundingClientRect().top || H - 90; cajas = [document.querySelector('.izq'), $('derecha'), $('centro')].map(e => e.getBoundingClientRect()); }
+  if (nCajas++ % 20 === 0) { acomodar(W); piso = $('velo').getBoundingClientRect().top || H - 90; cajas = [document.querySelector('.izq'), $('derecha'), ...(+$('aviso').style.opacity || +$('evento').style.opacity ? [$('centro')] : [])].map(e => e.getBoundingClientRect()); }
   let adentro = 0; for (let k = 0; k < 6; k++) {
     const b = 40 + k * 8, d = globos[k], vida = h[b + 3]; if (!jugando || vida <= 0) { d.hidden = true; continue; }
-    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const quien = h[b + 5] / 1000 | 0, l = frases(h[b + 4], quien); if (!l.length) { h[b + 3] = 0; d.hidden = true; continue; } let i = h[b + 5] % 1000 % l.length; for (let q = 0; q < l.length && globos.some(g => g.textContent === l[i]); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.className = h[b + 6] ? 'adentro' : ENOJO.has(h[b + 4]) ? 'calle' : ''; const ex = h[b] - h[31], ey = h[b + 1] - h[32], le = Math.hypot(ex, ey) || 1; S.decir(l[i], { grita: GRITA.has(h[b + 4]), quien, lejos: h[b + 6] ? 0 : le, pan: h[b + 6] ? (k % 3 - 1) * .3 : Math.max(-.9, Math.min(.9, (-ex * Math.sin(h[34]) + ey * Math.cos(h[34])) / le)) }); }
-    if (!A.globos) { d.hidden = true; continue; } d.hidden = false; const w = d.offsetWidth, hh = d.offsetHeight; let x, y;
+    if (vistos[k] !== h[b + 7]) { vistos[k] = h[b + 7]; const quien = h[b + 5] / 1000 | 0, l = frases(h[b + 4], quien); if (!l.length) { h[b + 3] = 0; d.hidden = true; continue; } let i = h[b + 5] % 1000 % l.length; for (let q = 0; q < l.length && globos.some(g => g.frase === l[i] && !g.hidden); q++) i = (i + 1) % l.length; d.textContent = l[i]; d.frase = l[i]; d.partes = partes(l[i]); d.className = h[b + 6] ? 'adentro' : ENOJO.has(h[b + 4]) ? 'calle' : ''; const ex = h[b] - h[31], ey = h[b + 1] - h[32], le = Math.hypot(ex, ey) || 1; S.decir(l[i], { primero: MANDA.has(h[b + 4]), grita: GRITA.has(h[b + 4]), quien, lejos: h[b + 6] ? 0 : le, pan: h[b + 6] ? (k % 3 - 1) * .3 : Math.max(-.9, Math.min(.9, (-ex * Math.sin(h[34]) + ey * Math.cos(h[34])) / le)) }); }
+    const dura = h[b + 4] === 24 ? 12 : 2.9, va = dura - vida; if (!A.globos || dura > 3 && va > d.frase.length / 14 + 1) { d.hidden = true; continue; }
+    if (d.partes.length > 1) { let k2 = va * 14, n = 0; while (n < d.partes.length - 1 && k2 > d.partes[n].length) k2 -= d.partes[n++].length; if (d.textContent !== d.partes[n]) d.textContent = d.partes[n]; }
+    d.hidden = false; const w = d.offsetWidth, hh = d.offsetHeight; let x, y;
     if (h[b + 6]) { x = W / 2 + (k % 2 ? 1 : -1) * W * .12; y = H * (cam === 0 ? .30 : .26) + adentro++ * (hh + 8); }
     else { const p = [h[b], h[b + 2] + .6, h[b + 1]], c = [0, 1, 3].map(r => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r]); if (c[2] > .5) { x = (c[0] / c[2] * .5 + .5) * W; y = (.5 - c[1] / c[2] * .5) * H - hh - 10; } else { x = c[0] > 0 ? W * .16 : W * .84; y = H * .46; } }
     x = Math.max(8, Math.min(W - w - 8, x - w / 2)); y = Math.max(8, y); for (const c of cajas) if (c.width && x < c.right + 8 && x + w > c.left - 8 && y < c.bottom + 8) y = c.bottom + 10; y = Math.min(piso - hh - 10, y);
@@ -105,13 +110,13 @@ const COMENTA = { pozo: 12, caños: 12, asfalto: 12, marcha: 13, choque: 14, mot
 function calleViva(h, dt) {
   tCanto -= dt; tCom -= dt; for (const s of suc.lista) {
     const ds = s.s - h[93], d = Math.hypot(s.x - h[31], s.y - h[32]); if (s.corta && !s.aviso && ds < 150 && ds > -40) { s.aviso = 1; avisar(t(s.tipo === 'marcha' ? 'desvioMarcha' : 'desvioObra') + (s.salteadas.length ? ' ' + t('desvioParada', { p: s.salteadas.join(', ') }) : ''), 6500); setTimeout(() => jugando && E.remark(G, 26, 0, 0, 0, 1, 0), 2600); }
-    if (!s.dicho && tCom <= 0 && d < 42) { s.dicho = 1; tCom = 4; E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); } else if (s.dicho === 1 && tCom <= 0 && d < 30) { s.dicho = 2; tCom = 6; if (Math.random() < .7) E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); }
-    if (tCanto <= 0 && d < 38 && (s.tipo === 'marcha' || s.tipo === 'pelea')) { tCanto = 3.4; E.remark(G, s.tipo === 'marcha' ? 29 : 30, s.x, s.y, 2.1, 0, Math.random() * 10 | 0); }
+    if (!s.dicho && tCom <= 0 && d < 42) { s.dicho = 1; tCom = 4; E.remark(G, COMENTA[s.tipo], 0, 0, 0, 1, 0); } 
+    if (tCanto <= 0 && d < 38 && (s.tipo === 'marcha' || s.tipo === 'pelea')) { tCanto = 9; E.remark(G, s.tipo === 'marcha' ? 29 : 30, s.x, s.y, 2.1, 0, Math.random() * 10 | 0); }
   }
   // Cada tanto alguien de la calle le grita a otro: un auto parado o un vecino.
-  if ((tCalle -= dt) <= 0) { const cerca = []; for (let i = 0; i < 150; i++) { const o = OF.cars.p + i * 32, d = Math.hypot(F[o + 2] - h[31], F[o + 3] - h[32]); if (U[o] && d > 5 && d < 30) cerca.push([F[o + 2], F[o + 3], 1.9, i % 10]); } for (const p of suc.gente) { const d = Math.hypot(p.x - h[31], p.y - h[32]); if (d > 4 && d < 24 && !p.baila) cerca.push([p.x, p.y, 2.2, p.quien]); } tCalle = 3; if (cerca.length) { const [x, y, z, q] = cerca[Math.random() * cerca.length | 0]; E.remark(G, 31, x, y, z, 0, q); tCalle = viaje.modo === 'paseo' ? 16 + Math.random() * 14 : 8 + Math.random() * 9; } }
+  if ((tCalle -= dt) <= 0) { const cerca = []; for (let i = 0; i < 150; i++) { const o = OF.cars.p + i * 32, d = Math.hypot(F[o + 2] - h[31], F[o + 3] - h[32]); if (U[o] && d > 5 && d < 30) cerca.push([F[o + 2], F[o + 3], 1.9, i % 10]); } for (const p of suc.gente) { const d = Math.hypot(p.x - h[31], p.y - h[32]); if (d > 4 && d < 24 && !p.baila) cerca.push([p.x, p.y, 2.2, p.quien]); } tCalle = 3; if (cerca.length) { const [x, y, z, q] = cerca[Math.random() * cerca.length | 0]; E.remark(G, 31, x, y, z, 0, q); tCalle = 24 + Math.random() * 22; } }
   // Los descansos: al chofer si va lento o porque sí, y entre los que viajan.
-  if ((tDesc -= dt) <= 0) { tDesc = 20 + Math.random() * 22; const k = Math.random() < .55 ? 32 : 33; if (h[2] > 2 && !h[33] && h[120] < 1 && frases(k).length) E.remark(G, k, 0, 0, 0, 1, 0); }
+  if ((tDesc -= dt) <= 0) { tDesc = 38 + Math.random() * 35; const k = Math.random() < .55 ? 32 : 33; if (h[2] > 2 && !h[33] && h[120] < 1 && frases(k).length) E.remark(G, k, 0, 0, 0, 1, 0); }
   for (const b of suc.fiestas) if (!b.dicho && tCom <= 0 && Math.hypot(b.x - h[31], b.y - h[32]) < 26) { b.dicho = 1; tCom = 6; E.remark(G, 16, 0, 0, 0, 1, 0); } if (viaje.clima === 'lluvia' && !suc.llueve && tCom <= 0 && h[93] > 160) { suc.llueve = 1; tCom = 5; E.remark(G, 17, 0, 0, 0, 1, 0); }
   if (nRu++ % 12 === 0) { const c = Math.cos(h[34]), s = Math.sin(h[34]), q = (tipo, o) => { const dx = o.x - h[31], dy = o.y - h[32], d = Math.hypot(dx, dy); return d < 80 && { tipo, d, pan: Math.max(-.9, Math.min(.9, (-dx * s + dy * c) / (d || 1))) }; }; ruidos = [...suc.lista.map(x => x.tipo === 'pozo' || x.tipo === 'caños' ? q('martillo', x) : x.tipo === 'marcha' ? q('bombos', x) : null), ...suc.fiestas.map(x => q('fiesta', x)), ...suc.bares.map(x => q('bar', x))].filter(Boolean); }
 }
@@ -265,7 +270,7 @@ function pintar(dt = 0) {
   if (cur.n < 0) copiar(); const M = mezclar(enPausa ? 1 : Math.min(1, acc / PASO)), f = M.f, h = f.subarray(0, 256), c = jugando || !$('fin').hidden ? cam : 1, as = innerWidth / innerHeight, v = viajar(h, ojo(h, c === 3 ? 1 : c), jugando && !enPausa ? dt : 0), vel = A.quieto ? 0 : Math.min(Math.abs(h[5]) / 17, 1) * 3;
   const fov = foto ? +$('fLente').value : c === 0 ? Math.min(86, Math.max(56, 56 * 1.45 / Math.max(as, .75))) : c === 3 ? 62 + vel : c === 1 ? Math.min(72, 52 / Math.min(1, Math.max(as, .72)) + vel) : 52, p = jugando && h[0] === 1 && !foto ? rec.paradas[h[9]] : null; if (foto) for (let k = 0; k < 12; k++) f[153 + k * 4] = 0;
   const k = mot.cuadro({ hud: h, inst: f.subarray(D.inst, D.inst + M.n * 10), n: M.n, cars: { f: f.subarray(D.cars, D.parts), u: M.u.subarray(D.cars, D.parts), n: 150, w: 32 }, parts: { f: f.subarray(D.parts, D.lamp), u: M.u.subarray(D.parts, D.lamp), n: 160, w: 10 }, lamp: M.u.subarray(D.lamp), fov, parada: p && { x: p.x, y: p.y, a: p.a }, salto, mem: { f: F, u: U, props: OF.props.p } }, v, enPausa ? 0 : dt); salto = false;
-  if (foto) return; vp = k.projectionMatrix.clone().multiply(k.matrixWorldInverse).elements; if (jugando) { tablero(h); consejos(h, dt); calleViva(h, dt); F[OF.ask.p + 4] = mirada.x; } dibujarGlobos(h, innerWidth, innerHeight); novedades(h); S.sonar(h, jugando ? Math.max(mando.g, A.acelAuto && h[5] > .5 ? .5 : 0) : 0, { jugando, cam, lluvia: viaje.clima === 'lluvia', mojado: viaje.clima === 'lluvia', reloj: mot.reloj, escena: ruidos }, dt);
+  if (foto) return; vp = k.projectionMatrix.clone().multiply(k.matrixWorldInverse).elements; if (jugando) { tablero(h); consejos(h, dt); calleViva(h, dt); F[OF.ask.p + 4] = mirada.x; F[OF.ask.p + 5] = CHARLA[A.charla] ?? 1; } dibujarGlobos(h, innerWidth, innerHeight); novedades(h); S.sonar(h, jugando ? Math.max(mando.g, A.acelAuto && h[5] > .5 ? .5 : 0) : 0, { jugando, cam, lluvia: viaje.clima === 'lluvia', mojado: viaje.clima === 'lluvia', reloj: mot.reloj, escena: ruidos }, dt);
 }
 
 // ── Menú ──
@@ -308,7 +313,7 @@ const HOJA = {
   tSon: [['vGeneral', 0, 1, .05, pct], ['vMotor', 0, 1, .05, pct], ['vEfectos', 0, 1, .05, pct], ['vRadio', 0, 1, .05, pct], ['vVoces', 0, 1, .05, pct], ['emisora', S.EMISORAS.map(e => [e, e])], ['hablar']],
   tCon: [['sensibilidad', .4, 1.8, .05, pct], ['tactil', [['volante', 'volante'], ['botones', 'botones'], ['inclinar', 'inclinar']]], ['zurdo'], ['vibrar'], ...Object.keys(FABRICA.teclas).map(k => ['tecla', k]), ['nota', 'joystick']],
   tAcc: [['letra', [[1, 'normal'], [1.2, 'grande'], [1.4, 'enorme']]], ['contraste'], ['guia', [['celeste', 'celeste'], ['ambar', 'ambar'], ['magenta', 'magenta']]], ['quieto'], ['volanteAsist'], ['acelAuto'], ['frenoAsist'], ['velocidad', .5, 1, .05, pct], ['globos']],
-  tJue: [['idioma', [['es', 'Castellano'], ['en', 'English']]], ['lenguaje', [['porteno', 'porteno'], ['familiar', 'familiar']]], ['borrar']],
+  tJue: [['charla', [['poca', 'poca'], ['normal', 'normalC'], ['mucha', 'mucha']]], ['idioma', [['es', 'Castellano'], ['en', 'English']]], ['lenguaje', [['porteno', 'porteno'], ['familiar', 'familiar']]], ['borrar']],
 };
 function fila([k, a, b, c, fmt]) {
   if (k === 'nota') return el('p', { className: 'nota', textContent: t(a) }); const id = 'aj_' + k + (k === 'tecla' ? a : ''), f = el('div', { className: 'fila' });

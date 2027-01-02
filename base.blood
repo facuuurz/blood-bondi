@@ -240,6 +240,7 @@ pub struct G {
     stall: f32
     rage: f32
     talk: f32
+    hush: f32
     chat: f32
     bub: u32
     partn: u32

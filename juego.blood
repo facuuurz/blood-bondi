@@ -42,8 +42,16 @@ fn rider(mut g: G) -> u32 {
 
 fn tell(mut g: G, x: f32, y: f32, z: f32, kind: u32, inside: f32, force: bool, who: u32) {
     if g.mode != 1 { return }
-    if g.talk > 0.0 && !force { return }
-    g.talk = 1.3
+    // Habla uno por vez. Lo importante sale siempre; las reacciones esperan a que termine el que habla; la charla, un buen rato.
+    let must = kind == 1 || (kind >= 19 && kind <= 21) || kind == 24 || kind == 25 || kind == 26
+    let react = kind <= 2 || kind == 6 || kind == 8 || kind == 10 || kind == 18 || kind == 27 || kind == 28
+    if !must && g.talk > 0.0 { return }
+    if !must && !react && g.hush > 0.0 { return }
+    let slow = if g.ask[5] > 0.0 { g.ask[5] } else { 1.0 }
+    g.talk = if kind == 24 { 12.5 } else { 4.6 }
+    g.hush = g.talk + 9.0 * slow
+    // Lo importante calla a los demás.
+    if must { for i in 0..6 { g.hud[43 + i * 8] = 0.0 } }
     let k = 40 + g.bub * 8
     g.bub = (g.bub + 1) % 6
     g.hud[k] = x
@@ -652,11 +660,10 @@ fn company(mut g: G) {
         let p = g.people[g.vend]
         if p.st == STANDING {
             let was = g.vendt
-            g.vendt += DT
+            // Espera su turno: no arranca mientras habla otro o hay alguien por pagar.
+            if was >= 2.4 || (g.talk <= 0.0 && g.dodge == 999) { g.vendt += DT }
             if was < 2.5 && g.vendt >= 2.5 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
             if was < 15.5 && g.vendt >= 15.5 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
-            if was < 19.0 && g.vendt >= 19.0 { say(mut g, 0.0, 0.0, 0.0, 27, 1.0, true) }
-            if was < 26.0 && g.vendt >= 26.0 { tell(mut g, 0.0, 0.0, 0.0, 24, 1.0, true, p.who) }
         } else if p.st == NOBODY || p.st == STROLL {
             g.vend = 999
             g.hud[125] = 0.0

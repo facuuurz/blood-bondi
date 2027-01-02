@@ -249,3 +249,6 @@ dialog[open]{animation:abre .22s ease-out}dialog[open]::backdrop{animation:vela 
 .contraste #evento{background:#000;padding:4px 14px;border-radius:10px;text-shadow:none}
 .contraste .fila{border-color:#000}
 @media (max-height:520px){#bocinaT{bottom:calc(var(--ab) + 104px);height:46px}}
+/* En el teléfono, los textos ocupan poco y dejan ver la calle. */
+.touch #globos div{font-size:.82rem;font-weight:700;padding:5px 9px;border-radius:11px;max-width:min(12.5rem,50vw);background:#fffdf6e8}.touch #globos .calle{background:#cf2233e0}
+.touch #aviso{font-size:.84rem;padding:6px 11px;border-radius:10px;background:#1d1726cc}.touch #evento{font-size:1.15rem}

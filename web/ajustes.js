@@ -10,7 +10,7 @@ export const FABRICA = {
   vGeneral: .8, vMotor: .8, vEfectos: .9, vRadio: .55, vVoces: .9, emisora: 'cumbia', hablar: true,
   sensibilidad: 1, tactil: 'volante', zurdo: false, vibrar: true,
   teclas: { g: ['ArrowUp', 'KeyW'], f: ['ArrowDown', 'KeyS'], l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], fuerte: ['Space'], bocina: ['KeyH', 'KeyB'], si: ['KeyE'], no: ['KeyQ'], camara: ['KeyC'], radio: ['KeyR'], sonido: ['KeyM'], foto: ['KeyF'], pausa: ['Escape', 'KeyP'] },
-  lenguaje: 'porteno', letra: 1, contraste: false, guia: 'celeste', quieto: poco, volanteAsist: false, acelAuto: false, frenoAsist: false, velocidad: 1, globos: true, medidor: false,
+  lenguaje: 'porteno', letra: 1, contraste: false, guia: 'celeste', quieto: poco, volanteAsist: false, acelAuto: false, frenoAsist: false, velocidad: 1, globos: true, charla: 'normal', medidor: false,
 };
 const g = leer('ajustes', {}) ?? {}, viejo = leer('calidad');
 export const A = { ...FABRICA, ...(viejo ? { calidad: viejo } : {}), ...g, teclas: { ...FABRICA.teclas, ...(g.teclas ?? {}) } };

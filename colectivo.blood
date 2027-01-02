@@ -249,6 +249,7 @@ fn pilot(mut g: G, v: f32) -> V3 {
 pub fn step(mut g: G, steer: f32, gas: f32, brake: f32, keys: u32) {
     g.clock += DT
     g.talk = max(g.talk - DT, 0.0)
+    g.hush = max(g.hush - DT, 0.0)
     // Cuando frena sola la ayuda o el piloto, el freno sostiene y no pone marcha atrás.
     let auto = false
     let want = steer
@@ -538,6 +539,7 @@ pub fn init(mut g: G, seed: u32, mode: u32, night: u32, from: f32) {
     g.door = 0.0
     g.rage = 0.0
     g.talk = 0.0
+    g.hush = 4.0
     g.chat = 9.0
     g.dwell = 0.0
     g.stall = 0.0
