@@ -55,6 +55,7 @@ export function armarGente(mot, T) {
       const t = tipos[quien % tipos.length], d = Math.hypot(x - c.x, z - c.z), l = t[d > 26 ? 1 : 0]; if (l.n + l.c >= MAX) continue; const cl = clips[clip] ?? clips[1], cA = clips[s.clipA] ?? clips[1], lx = inst[o + 8], ly = inst[o + 9]; q.setFromAxisAngle(UP, -rot);
       // Se inclina hacia adelante o al costado del colectivo cuando frena o dobla.
       if (lx || ly) { const wx = ca * lx - sa * ly, wz = sa * lx + ca * ly, a = Math.hypot(wx, wz); if (a > .001) q.premultiply(q2.setFromAxisAngle(e.set(wz / a, 0, -wx / a), Math.min(a, .45))); }
+      if (d < 60 && y < .5 && mot.mira.ve(x, y, z, .6)) mot.manchas.poner(x, y, z, -rot, .20, .20, .24, clip === SENTADO ? .3 : .62);
       M.compose(P.set(x, y, z), q, S.setScalar(inst[o + 7])); 
       // Los que no están a la vista se guardan para el final de la lista: los usan solo el espejo y las sombras.
       const ve = mot.mira.ve(x, y + .9, z, 1.3) || mot.mira.ve(x, -y - .9, z, 1.3); if (!ve) { const k = l.c++ * 24, C = l.cola; M.toArray(C, k); C[k + 16] = cl.inicio; C[k + 17] = cl.ciclo === false ? -cl.cuadros : cl.cuadros; C[k + 18] = fase; C[k + 20] = cA.inicio; C[k + 21] = cA.ciclo === false ? -cA.cuadros : cA.cuadros; C[k + 22] = s.faseA; C[k + 23] = suave(s.peso); continue; }

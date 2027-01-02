@@ -8,6 +8,7 @@ import { Cabina } from './cabina.js';
 import { Carteles, TramBondi } from './flota.js';
 import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
+import { Manchas } from './manchas.js';
 import { piezas, fusionar, cuerpoDeSombra, Sombras, subir, unir } from './fusion.js';
 import { Mira, Lista, Sombrario, esfera, CLASE, unSoloCuerpo } from './vistas.js';
 
@@ -17,14 +18,14 @@ const esCel = matchMedia('(pointer:coarse)').matches;
 export const CALIDADES = {
   baja:  { px: 1,    sombra: 1024, casc: 2, lejos: 110, msaa: 0, gtao: false, bloom: false, tex: 512,  ver: 380, espejo: 3, reflejos: 0 },
   media: { px: 1.25, sombra: 2048, casc: 3, lejos: 190, msaa: 4, gtao: false, bloom: true,  tex: 1024, ver: 700, espejo: 2, reflejos: 0 },
-  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1, reflejos: 2 },
-  ultra: { px: 2,    sombra: 4096, casc: 3, lejos: 320, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1600, espejo: 1, reflejos: 1.5 },
+  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1, reflejos: 2, rebote: 1 },
+  ultra: { px: 2,    sombra: 4096, casc: 3, lejos: 320, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1600, espejo: 1, reflejos: 1.5, rebote: 1 },
 };
 // Luz de cada hora: dirección del sol o la luna, color, cielo, niebla y revelado.
 const HORAS = {
-  dia:   { noche: 0,   dir: [-.56, .74, -.37], sol: [1, .875, .68],  fuerza: 6.9, amb: .50, rebote: [.34, .27, .19], niebla: [.60, .69, .80], nsol: [1, .86, .68],   lejos: 1050, cielo: 1.9, hz: .12, hzc: 0xc9d3dc, tarde: 0, exp: .84,  g: [1.045, 1, .945], s: 1.04, brillo: [.08, 1.8],  cartel: .08, gota: [.72, .76, .80] },
-  tarde: { noche: .45, dir: [-.90, .27, -.34], sol: [1, .55, .27],  fuerza: 5.6, amb: .46, rebote: [.30, .17, .10], niebla: [.52, .42, .36], nsol: [1.25, .66, .32], lejos: 820,  cielo: 1.5, hz: .0,  hzc: 0xc08060, tarde: 1, exp: 1.02, g: [1.07, .99, .93], s: 1.04, brillo: [.16, 1.4],  cartel: .45, gota: [.62, .55, .52] },
-  noche: { noche: 1,   dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .26, amb: .36, rebote: [.030, .024, .022], niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.35, g: [1, .98, 1.02],   s: 1.02, brillo: [.26, 1.15], cartel: .85, gota: [.34, .32, .33] },
+  dia:   { noche: 0,   dir: [-.56, .74, -.37], sol: [1, .875, .68],  fuerza: 8.4, amb: .43, frio: [.80, .94, 1.22], rebote: [.46, .36, .25], niebla: [.60, .69, .80], nsol: [1, .86, .68],   lejos: 1050, cielo: 1.9, hz: .12, hzc: 0xc9d3dc, tarde: 0, exp: .84,  g: [1.045, 1, .945], s: 1.04, brillo: [.08, 1.8],  cartel: .08, gota: [.72, .76, .80] },
+  tarde: { noche: .38, dir: [-.80, .30, -.50], sol: [1, .43, .13],  fuerza: 10.5, amb: .40, frio: [.74, .86, 1.30], rebote: [.95, .42, .15], niebla: [.50, .41, .42], nsol: [1.9, .86, .34], lejos: 760,  cielo: 1.5, hz: .0,  hzc: 0xc08060, tarde: 1, exp: .98, g: [1.05, .99, .95], s: 1.10, brillo: [.16, 1.4],  cartel: .45, gota: [.62, .55, .52] },
+  noche: { noche: 1,   dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .26, amb: .36, frio: [1, 1, 1], rebote: [.030, .024, .022], niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.35, g: [1, .98, 1.02],   s: 1.02, brillo: [.26, 1.15], cartel: .85, gota: [.34, .32, .33] },
 };
 // Qué le hace el clima a esa luz.
 const CLIMAS = {
@@ -55,10 +56,12 @@ async function capas(urls, lado, srgb, avance, mascaras) {
 }
 
 const GLSL_LUZ = `
-uniform sampler2D uLuz,uLuz2,uLuz3; uniform vec4 uLuzR,uLuz2R,uLuz3R,uFoco; uniform vec3 uRebote,uSolC; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; uniform float uMojado,uLluvia; varying vec3 vWP;
+uniform sampler2D uLuz,uLuz2,uLuz3; uniform vec4 uLuzR,uLuz2R,uLuz3R,uFoco; uniform vec3 uRebote,uSolC,uSol,uFrio; uniform float uNoche, uDentro; uniform vec3 uFarol; uniform vec4 uBus; uniform float uMojado,uLluvia; varying vec3 vWP;
 // Adentro del mapa detallado manda su luz; afuera, la que se arma alrededor del colectivo.
 vec4 luzEn(vec2 p){ vec2 q=(p-uLuz2R.xy)/uLuz2R.zw; vec4 a=texture2D(uLuz,(p-uLuzR.xy)/uLuzR.zw); if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return a; vec4 b=texture2D(uLuz2,q); return mix(a,b,smoothstep(.02,.06,b.g)); }
-float cieloVisible(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.6); return mix(L.r,1.,smoothstep(0.,max(L.g*96.,4.),vWP.y)); }
+// Cuánto sol le pega al piso en un punto: camina hacia el sol sobre el mapa de alturas de la ciudad.
+float solEnPiso(vec2 p){ vec2 d=uSol.xz/max(uSol.y,.12); float s=1.; for(int i=0;i<4;i++){ float h=i==0?3.:i==1?8.:i==2?17.:32.; s*=1.-smoothstep(-1.,3.,luzEn(p+d*h).g*96.-h); } return s; }
+float cieloVisible(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.6); return mix(.10+.90*L.r,1.,smoothstep(0.,max(L.g*96.,4.),vWP.y)); }
 // Luz de color que sale de las vidrieras: pega en el piso y en lo que está cerca, a la altura de la gente.
 vec3 vidriera(vec3 n){ vec2 q=(vWP.xz+n.xz*.9-uLuz3R.xy)/uLuz3R.zw, b=abs(q-.5); if(max(b.x,b.y)>.5) return vec3(0.); vec3 c=texture2D(uLuz3,q).rgb; return c*c*smoothstep(.5,.40,max(b.x,b.y))*exp(-max(vWP.y-.8,0.)*.7)*(.45+.55*max(n.y,0.)); }
 float farol(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.2); return L.b*mix(exp(-max(vWP.y-5.,0.)*.42),exp(-max(vWP.y-5.,0.)*.085),.34)*(.35+.65*clamp(n.y*.6+.55,0.,1.)); }
@@ -75,7 +78,7 @@ export class Motor {
     this.mapa = new T.Group(); this.esc.add(this.mapa); this.sombras = new Sombras(r);
     // Lo fijo se ubica una sola vez; lo que se mueve, una vez por cuadro aunque la escena se dibuje varias.
     this.esc.matrixWorldAutoUpdate = false; this.mapa.updateMatrixWorld = () => { };
-    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uLuz3: { value: null }, uLuz3R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uRebote: { value: new T.Color() }, uSolC: { value: new T.Color() }, uFoco: { value: new T.Vector4() }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
+    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uLuz3: { value: null }, uLuz3R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uRebote: { value: new T.Color() }, uFrio: { value: new V3(1, 1, 1) }, uSolC: { value: new T.Color() }, uFoco: { value: new T.Vector4() }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
     this.camR = new T.PerspectiveCamera(); this.pisos = []; this.final = { nitidez: .35, brillo: 1, grano: .5 };
     this.vestidos = []; this.rodales = []; this.mira = new Mira(); this.miraE = new Mira(); this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
     this.rtEsp = new T.WebGLRenderTarget(1024, 232, { type: T.HalfFloatType, samples: 2 }); this.rtEsp.texture.wrapS = T.RepeatWrapping; this.rtEsp.texture.repeat.x = -1; this.rtEsp.texture.offset.x = 1; this.rtEsp.texture.wrapT = T.RepeatWrapping; this.rtEsp.texture.repeat.y = -1; this.rtEsp.texture.offset.y = 1;
@@ -94,12 +97,13 @@ export class Motor {
           w_=instanceMatrix*w_;
         #endif
         vWP=(modelMatrix*w_).xyz; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_LUZ + 'uniform vec3 uSol,uNiebla,uNieblaSol; uniform vec2 uNieblaD; uniform float uT;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_LUZ + 'uniform vec3 uNiebla,uNieblaSol; uniform vec2 uNieblaD; uniform float uT;')
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         { vec3 nW=inverseTransformDirection(normal,viewMatrix); float cv=uDentro>.5?.80:cieloVisible(nW);
           reflectedLight.indirectDiffuse*=cv; reflectedLight.indirectSpecular*=mix(cv,1.,.25)*(uDentro>.5?.55:1.);
-          // Lo que devuelve el piso con sol: entibia la parte baja de las fachadas y lo que mira para abajo.
-          if(uDentro<.5) reflectedLight.indirectDiffuse+=diffuseColor.rgb*uRebote*(.62-.38*nW.y)*(.25+.75*exp(-max(vWP.y,0.)/11.))*cv;
+          // La sombra la ilumina el cielo, que es azul. Lo que devuelven el piso y la vereda de enfrente con sol la entibia, pero solo donde hay sol cerca.
+          if(uDentro<.5){ float sol_=${this.q.rebote ? 'solEnPiso(vWP.xz+nW.xz*4.5)' : 'cv*cv*.8'}; reflectedLight.indirectDiffuse*=mix(uFrio,vec3(1.),nW.y*nW.y*.35); float lado_=max(dot(nW.xz,-normalize(uSol.xz)),0.);
+            reflectedLight.indirectDiffuse+=diffuseColor.rgb*uRebote*(.06+sol_*1.5)*((.60-.40*nW.y)*(.22+.78*exp(-max(vWP.y,0.)/9.))+lado_*.55)*mix(cv,1.,.5); }
           if(uNoche>.0){ if(uDentro<.5) reflectedLight.indirectDiffuse+=diffuseColor.rgb*vidriera(nW)*uNoche*2.6; reflectedLight.indirectDiffuse+=diffuseColor.rgb*uFarol*farol(nW)*uNoche*(uDentro>.5?.12:1.);
             vec2 b=vWP.xz-uBus.xy; float fw=dot(b,uBus.zw), sd=abs(b.x*uBus.w-b.y*uBus.z);
             if(fw>5.7&&uDentro<.5) reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(3.4,3.1,2.6)*uNoche*smoothstep(.55,.04,sd/(fw-3.2))*exp(-(fw-6.)/20.)*smoothstep(3.5,.3,vWP.y)*(.3+.7*clamp(dot(nW,normalize(vec3(-uBus.z,.35,-uBus.w))),0.,1.)); } }`)
@@ -121,7 +125,7 @@ export class Motor {
     u.uNoche.value = Math.max(noche, clima === 'despejado' ? 0 : hora === 'dia' ? .12 : 0); u.uMojado.value = K.moja; u.uLluvia.value = K.lluvia;
     const dir = new V3(...H.dir).normalize(); u.uSol.value.copy(dir);
     u.uNiebla.value.setRGB(...H.niebla.map((v, i) => mez(v, nube[i], g))); u.uNieblaSol.value.setRGB(...H.nsol); u.uNieblaD.value.set(H.lejos * K.lejos, noche > .9 ? 0 : 1 - g);
-    { const r = H.rebote, k = mez(1, .25, g); u.uRebote.value.setRGB(r[0] * k, r[1] * k, r[2] * k); u.uSolC.value.setRGB(...H.sol).multiplyScalar(H.fuerza * K.sol); }
+    { const r = H.rebote, k = mez(1, .25, g); u.uRebote.value.setRGB(r[0] * k, r[1] * k, r[2] * k); u.uFrio.value.fromArray(H.frio).lerp(new V3(1, 1, 1), g * .8); u.uSolC.value.setRGB(...H.sol).multiplyScalar(H.fuerza * K.sol); }
     this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
     this.esc.environment = noche > .9 ? this.envN : this.envD; this.esc.environmentIntensity = H.amb * K.amb;
     const cv = noche > .9 ? this.cieloVisN : this.cieloVis;
@@ -142,7 +146,7 @@ export class Motor {
       d.hz.value.set(H.hzc); if (g) d.hz.value.lerp(u.uNiebla.value, g);
     }
     this.esc.background = cv ? null : noche > .9 ? this.fonN : this.fonD; this.esc.backgroundIntensity = noche > .9 ? .28 : 1; this.esc.backgroundRotation.set(0, 0, 0);
-    this.r.toneMapping = T.ACESFilmicToneMapping; this.expo = H.exp; this.r.toneMappingExposure = H.exp * this.final.brillo;
+    this.r.toneMapping = T.ACESFilmicToneMapping; this.expo = H.exp; this.acostumbra = noche > .9 || g > .5 ? 0 : 1; this.ojo = null; this.r.toneMappingExposure = H.exp * this.final.brillo;
     for (const m of this.hitos ?? []) { if (/vidrio/.test(m.name)) continue; if (!m.userData.ilum) { m.userData.ilum = 1; m.emissive.copy(m.color).multiply(new T.Color(1, .82, .58)); m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = noche * noche * .5; }
     if (this.tono) { this.tono.uniforms.g.value.set(...H.g.map(v => mez(v, 1, g * .7))); this.tono.uniforms.s.value = H.s * mez(1, .86, g); }
     if (this.matCartelL) this.matCartelL.emissiveIntensity = H.cartel;
@@ -150,7 +154,7 @@ export class Motor {
     this.noche = noche; this.clima?.poner({ noche, lluvia: K.lluvia, cargado: K.cargado, gota: H.gota }, this.nivel === 'baja' ? .45 : 1); this.ajustarFinal();
   }
   /** Brillo, nitidez y grano de la imagen final. */
-  ajustarFinal(f) { Object.assign(this.final, f); this.r.toneMappingExposure = (this.expo ?? 1) * this.final.brillo; if (this.tono) { const u = this.tono.uniforms; u.n.value = this.final.nitidez; u.gr.value = this.final.grano; u.px.value.set(1 / this.cv.width, 1 / this.cv.height); } }
+  ajustarFinal(f) { Object.assign(this.final, f); this.r.toneMappingExposure = (this.expo ?? 1) * this.final.brillo * (this.ojo ?? 1); if (this.tono) { const u = this.tono.uniforms; u.n.value = this.final.nitidez; u.gr.value = this.final.grano; u.px.value.set(1 / this.cv.width, 1 / this.cv.height); } }
 
   componer() {
     this.ao = null; const q = this.q, w = this.cv.width, h = this.cv.height; this.comp?.dispose?.();
@@ -201,7 +205,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.manchas = new Manchas(this); this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR;
   }
 
@@ -595,7 +599,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     // Corta todo lo que queda abajo del piso.
     Pl.setFromNormalAndCoplanarPoint(N.set(0, 1, 0), this.tmpO ??= new V3(0, .02, 0)).applyMatrix4(R.matrixWorldInverse); cp.set(Pl.normal.x, Pl.normal.y, Pl.normal.z, Pl.constant); const p = R.projectionMatrix.elements;
     q.set((Math.sign(cp.x) + p[8]) / p[0], (Math.sign(cp.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); cp.multiplyScalar(2 / cp.dot(q)); p[2] = cp.x; p[6] = cp.y; p[10] = cp.z + 1; p[14] = cp.w; R.projectionMatrixInverse.copy(R.projectionMatrix).invert();
-    const fuera = [...this.pisos, this.flechas, this.zona, this.pin, this.clima.gotas, this.clima.salpica, this.clima.huellas, this.clima.haz, this.nb.interior, this.cabina.g, this.nb.colgantes, this.nb.flecos, this.nb.volante, ...(this.sect ?? []).filter(s => s.o && Math.hypot(s.cx - c.position.x, s.cz - c.position.z) > 420).map(s => s.o)].filter(o => o?.visible); fuera.forEach(o => o.visible = false);
+    const fuera = [this.manchas.m, ...this.pisos, this.flechas, this.zona, this.pin, this.clima.gotas, this.clima.salpica, this.clima.huellas, this.clima.haz, this.nb.interior, this.cabina.g, this.nb.colgantes, this.nb.flecos, this.nb.volante, ...(this.sect ?? []).filter(s => s.o && Math.hypot(s.cx - c.position.x, s.cz - c.position.z) > 420).map(s => s.o)].filter(o => o?.visible); fuera.forEach(o => o.visible = false);
     const au = r.shadowMap.autoUpdate, tm = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; r.setRenderTarget(this.rtR); r.clear(); r.render(this.esc, R); r.setRenderTarget(null); r.shadowMap.autoUpdate = au; r.toneMapping = tm; fuera.forEach(o => o.visible = true);
     this.u.tReflejo.value = this.rtR.texture; this.u.uReflejo.value = 1;
   }
@@ -613,7 +617,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     this.cabina.cuadro(h, vista, dt, this.manos !== false);
     // Cámara.
     const cam = this.cam; cam.position.set(h[22], h[24], h[23]); cam.up.set(...(vista === 0 ? [h[28], h[30], h[29]] : [0, 1, 0])); cam.lookAt(h[22] + h[25], h[24] + h[27], h[23] + h[26]); cam.fov = e.fov; cam.near = vista === 0 ? .06 : .25; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    this.mira.poner(cam); this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.escena.cuadro(h, e.mem.f, e.mem.u, e.mem.props, dt); { const [I, n] = this.escena.sumar(e.inst, e.n, h); this.gente.poner?.(I, n, h, dt); } this.chicos(e, h);
+    this.mira.poner(cam); this.manchas.empezar(); this.manchas.poner(h[31], 0, h[32], h[34], 5.5, 1.22, .55, .82); this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.escena.cuadro(h, e.mem.f, e.mem.u, e.mem.props, dt); { const [I, n] = this.escena.sumar(e.inst, e.n, h); this.gente.poner?.(I, n, h, dt); } this.chicos(e, h);
     this.cuadras(cam.position.x, cam.position.z, e.salto); this.ciudad?.cuadro(cam.position.x, cam.position.z, e.salto);
     // Un grupo por cuadro: así el trabajo se reparte y no hay un tirón cada tanto.
     if (e.salto || this.repartido !== this.rodales) { for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z); this.repartido = this.rodales; } else if (this.rodales.length) this.repartir(this.rodales[this.cuadros % this.rodales.length], cam.position.x, cam.position.z);
@@ -623,8 +627,10 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     // De afuera, lo que queda entre la cámara y el colectivo se vuelve hueco.
     this.u.uFoco.value.set(h[31], 2.4, h[32], vista === 1 && this.recorta !== false ? 1 : 0); this.ahuecar(cam.position, h[31], h[32]);
     if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); this.miraE.poner(c); this.tamizar('espejo'); this.mostrar('espejo'); this.contar(true); const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; this.mostrar('imagen'); this.contar(false); }
-    this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
-    // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.
+    // El ojo se acostumbra: abre en la calle angosta y cierra al salir a la avenida, en un par de segundos.
+    if (this.acostumbra && this.cieloC) { const C = this.cieloC, px = (h[31] + Math.cos(h[34]) * 14 - C.x) / C.k | 0, pz = (h[32] + Math.sin(h[34]) * 14 - C.z) / C.k | 0, v = px >= 0 && pz >= 0 && px < C.w && pz < C.h ? C.d[pz * C.w + px] / 255 : .8, t = Math.min(1, Math.max(0, (v - .30) / .5)), q = 1 + (1.15 - 1.2 * t * t * (3 - 2 * t)) * (this.noche > .2 ? .45 : 1); this.ojo = this.ojo == null || e.salto ? q : this.ojo + (q - this.ojo) * Math.min(1, dt * .8); this.r.toneMappingExposure = this.expo * this.final.brillo * this.ojo; }
+    this.manchas.cerrar(noche, this.u.uMojado.value); this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
+    // Las sombras de lejos se renuevan cuadro por medio, o cada tres en baja y media: cuestan mucho y casi no cambian.
     this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % (this.q.gtao ? 2 : 3) === 0; });
     this.sombrear();
     if (this.q.reflejos && this.u.uMojado.value > .5) { this.tamizar('reflejo'); this.mostrar('reflejo'); this.reflejar(); this.mostrar('imagen'); } else this.u.uReflejo.value = 0;
@@ -651,7 +657,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
       const Y = (this.cuerpo ??= Array.from({ length: 150 }, () => ({ v: 0, p: 0, r: 0 })))[i], v = c.f[o + 8], moto = c.u[o + 1] === 6, g = Math.min(1, dt * 7); if (dt > 0) { const ac = st === 1 ? Math.max(-9, Math.min(9, (v - Y.v) / dt)) : 0; Y.v = v; Y.p += (Math.max(-.030, Math.min(.018, ac * .0045)) - Y.p) * g * .6; Y.r += ((st === 1 ? c.f[o + 31] * Math.min(v, 9) * (moto ? .075 : -.0065) : 0) - Y.r) * g; }
       X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (c.u[o + 1] === 7 && d < 130) this.rotulos.sumar(X.m, c.u[o + 11]); if (t.sombra && d < lejos) X.m.toArray(t.ms, t.n++ * 16);
       const est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2, fr = c.f[o + 12] > .5, v1 = est ? .02 : fr || ch ? 3.2 : noche * .8 + .02, v2 = this.saluda?.i === i && this.reloj < this.saluda.t ? (Math.floor(this.reloj * 7) % 2 ? 9 : .1) : est ? .02 : noche > .1 || moja ? 2 + noche * 3 : .12, col = this.tmpK ??= new T.Color();
-      k.luz.array[k.n * 2] = v1; k.luz.array[k.n * 2 + 1] = v2; col.setHex(c.u[o + 11]).toArray(k.pin.array, k.n * 3); k.n++;
+      k.luz.array[k.n * 2] = v1; k.luz.array[k.n * 2 + 1] = v2; col.setHex(c.u[o + 11]).toArray(k.pin.array, k.n * 3); k.n++; if (w < nv && d < 150) this.manchas.auto(x, z, c.f[o + 4], c.u[o + 1]);
     }
     this.rotulos.cerrar(noche);
     for (const t of this.autos) { for (const k of t) for (const a of [k.matriz, k.pin, k.luz, ...(k.gira ? [k.giro] : [])]) subir(a, k.n); } this.contar(false);

@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 07:08
-**Tarea en curso:** LU-01 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 07:43
+**Tarea en curso:** LU-02 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -20,7 +20,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | BA-03 Errores visibles | cerrada | este |
 | CH-01 Elegir el chofer | prueba mostrada, **espera respuesta** (A: Male_Adult_14; B: Male_Adult_08) | |
 | CH-02 a CH-07 Chofer | abiertas | |
-| LU-01 Día y atardecer | en curso | |
+| LU-01 Día y atardecer | cerrada | este |
 | LU-02 a LU-06 Noche, reflejos, lluvia, cielo y color | abiertas | |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
@@ -152,3 +152,13 @@ Tiempo de procesador por cuadro, medido aparte, alternando versiones y sin nada 
 Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto por parte y por pasada) y `pruebas/manejo.py`.
 
 **Sin comprobar:** placa de video real, teléfono, sin conexión y sonido.
+
+## LU-01
+
+- Sol más fuerte y cálido, sombra teñida por el cielo. El atardecer cambió de ángulo: entra en diagonal, dora los pisos altos y deja la calle en sombra azulada.
+- Luz rebotada: el piso y la vereda de enfrente entibian la sombra solo donde hay sol cerca. En alta y ultra se averigua caminando hacia el sol sobre el mapa de alturas que ya usaban los faroles (`solEnPiso`); en baja y media se estima con el cielo visible.
+- Sombra de contacto (`web/manchas.js`): una mancha suave bajo cada vehículo, persona y el colectivo. Una sola orden de dibujo, en las cuatro calidades.
+- El ojo se acostumbra: abre en la calle angosta y cierra en la avenida, en un par de segundos.
+- Descartado: atardecer con el sol casi al oeste (dejaba Paseo Colón toda plana) y exposición fija (Congreso quedaba negra).
+- Costo: +1 orden de dibujo. Procesador en media, alternando versiones: 6,5 → 6,5 ms. En placa, alta suma ocho lecturas de textura por píxel; falta medirlo en una placa real.
+- Recursos: propio. Comparado con las fotos de atardecer enlazadas en BA-01.
