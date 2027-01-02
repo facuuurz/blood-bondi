@@ -11,7 +11,7 @@ import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
 import { Frentes } from './frentes.js';
 import { Balcones } from './balcones.js';
-import { rieles, manchas } from './calle.js';
+import { rieles, manchas, veredas, Vereda } from './calle.js';
 import { Manchas } from './manchas.js';
 import { Entorno } from './entorno.js';
 import { Lluvia } from './lluvia.js';
@@ -266,7 +266,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.frentes = new Frentes(this); this.balcones = new Balcones(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.frentes = new Frentes(this); this.balcones = new Balcones(this); this.veredaC = new Vereda(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.lluvia = new Lluvia(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR; this.u.uRuido.value = this.tR;
   }
 
@@ -290,8 +290,8 @@ export class Motor {
     this.matSuelo = (tipo, opc = {}) => {
       const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opc.mat });
       return this.vestir(m, { claves: 'suelo' + tipo, extra: s => {
-        Object.assign(s.uniforms, comunes, { tK: { value: this.tK ?? this.tR } });
-        s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2D tK,tReflejo; uniform mat4 uMatR; uniform float uReflejo; vec3 nTS; float rug, charco;
+        Object.assign(s.uniforms, comunes, { tK: { value: this.tK ?? this.tR } }); if (tipo === 'baldosas') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 dat; attribute float anV; varying vec4 vDat; varying float vAn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDat=dat; vAn=anV;');
+        s.fragmentShader = s.fragmentShader.replace('void main() {', defS + `uniform sampler2D tK,tReflejo; uniform mat4 uMatR; uniform float uReflejo; ${tipo === 'baldosas' ? 'varying vec4 vDat; varying float vAn;' : ''} vec3 nTS; float rug, charco;
           // Ondas de las gotas en los charcos.
           vec2 ondas(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(i==0?1.9:3.1)+float(i)*17.3, h=hash2(floor(q)), d=fract(q)-.5-(h-.5)*.5; float t=fract(uT*1.25+h.x+h.y), r=length(d), e=r-t*.45; s+=d/max(r,.001)*sin(e*46.)*exp(-abs(e)*20.)*(1.-t); } return s; }
           void main() {`).replace('#include <map_fragment>', `
@@ -306,6 +306,19 @@ export class Motor {
               // Cuando una baldosa ocupa pocos píxeles, el dibujo y el relieve se apagan hacia su promedio: si no, vibran.
               { float pie=max(length(dFdx(p)),length(dFdy(p))), q=smoothstep(.014,.060,pie); a.rgb=mix(a.rgb,mix(textureLod(tS,vec3(p/uMet[int(A)],A),7.).rgb,textureLod(tS,vec3(p/uMet[int(B)],B),7.).rgb,k),q*.9); n=mix(n,vec4(.5,.5,n.b,n.a),smoothstep(.006,.024,pie)); }
               c=a.rgb*1.75*(.74+.46*r1.r)*(.86+.28*r2.b); c=mix(c,c*vec3(.74,.72,.70),smoothstep(.58,.74,r1.g)); rug=n.b;`,
+            baldosas: `// Un tipo por frente: 1 nueve panes, 2 loseta, 3 cemento alisado, 4 granito; 5 y 6, rampa.
+              int t_=int(vDat.z+.5); vec2 q=vDat.xy; vec2 hs=hash2(vec2(vDat.w,vDat.w*.37)); float A=t_==4?${idx('cordon_granito')}.:${idx('hormigon')}.; a=texture(tS,vec3(p/uMet[int(A)]*(t_==4?1.4:1.),A)); n=texture(tSn,vec3(p/uMet[int(A)],A)); if(t_==4) n=vec4(.5,.5,.62,1.);
+              vec2 ta=t_==1?vec2(.2):t_==2?vec2(.6,.4):t_==3?vec2(1.5,1.2):t_==4?vec2(.6,.3):vec2(.3); if(t_==2||t_==4) q.x+=step(.5,fract(q.y/ta.y*.5))*ta.x*.5; vec2 i_=floor(q/ta), f_=fract(q/ta), hb=hash2(i_+vDat.w); float pie=max(length(dFdx(p)),length(dFdy(p))), lej=smoothstep(.10,.02,pie);
+              vec3 to=t_==1?(hs.x<.35?vec3(1.02,.90,.66):hs.x<.6?vec3(.92,.58,.46):vec3(.86,.85,.82)):t_==2?mix(vec3(.80,.80,.78),vec3(.98,.93,.84),hs.y):t_==4?mix(vec3(.92,.90,.90),vec3(1.08,.96,.92),hs.y):t_>4?vec3(.95,.93,.88):vec3(.92,.91,.88);
+              vec2 b_=abs(f_-.5)*ta; vec2 m_=ta*.5-b_; float ju=1.-smoothstep(.0035,.0035+max(.003,pie),min(m_.x,m_.y)); vec2 in_=(f_-.5)*ta;
+              if(t_==1){ vec2 g3=abs(fract(f_*3.)-.5)*ta/3.; float gr=1.-smoothstep(.002,.006+pie,ta.x/6.-max(g3.x,g3.y)); ju=max(ju,gr*.7); }
+              c=a.rgb*to*2.05*(1.+(hb.x-.5)*(t_==3?.05:.16)*lej)*(.80+.34*r1.r)*(.9+.2*r2.b); rug=mix(n.b,.5,.3); n.xy=mix(n.xy,vec2(.5),.35);
+              // Rota, hundida o con un remiendo de cemento.
+              if(t_<5){ vec2 k=floor(q/vec2(2.7,1.6)), hk=hash2(k+vDat.w*1.7); if(hk.x<.09){ vec2 w=(fract(q/vec2(2.7,1.6))-.5)*vec2(2.7,1.6)+(r2.rg-.5)*.18; float d=min(.35+hk.y*.7-abs(w.x),.25+hk.y*.4-abs(w.y)), en=smoothstep(-.01,.02,d); c=mix(c,vec3(.33,.325,.31)*(.8+.4*r2.g),en); ju*=1.-en; c*=1.-.4*smoothstep(.03,0.,abs(d)); } else if(hb.y>.975&&t_!=3){ c*=hb.x<.5?.45:1.18; n.xy+=(hb-.5)*.16; } }
+              c*=1.-.55*ju*mix(.45,1.,lej);
+              if(t_==5){ vec2 d_=fract(p/.066)-.5; float bo=smoothstep(.34,.22,length(d_)); c=mix(vec3(.60,.42,.06),vec3(.74,.55,.12),bo*lej)*(.7+.5*r2.r); rug=.7; } else if(t_==6) c=vec3(.40,.395,.375)*(.75+.4*r2.r);
+              // Humedad contra la pared, mugre contra el cordón y el medio pulido de tanto pasar.
+              if(t_<5){ float u_=vDat.y, v_=vAn-vDat.y; c*=mix(.62,1.,smoothstep(0.,.5,u_+(r2.g-.5)*.5))*mix(.78,1.,smoothstep(0.,.6,v_+(r2.r-.5)*.5)); float me=smoothstep(.5,1.3,u_)*smoothstep(.7,1.5,v_); c*=mix(1.,1.07,me); rug*=mix(1.,.86,me); }`,
             pasto: `float A=${idx('cesped')}., B=${idx('tierra')}.; float k=smoothstep(.62,.72,r1.r*.6+r2.r*.4); a=mix(sinRepetir(tS,p/uMet[int(A)],A,r1.g),texture(tS,vec3(p/uMet[int(B)],B)),k); n=mix(texture(tSn,vec3(p/uMet[int(A)],A)),texture(tSn,vec3(p/uMet[int(B)],B)),k); c=a.rgb*(.75+.5*r1.b); rug=1.;`,
             plazoleta: `float A=${idx('hormigon')}., B=${idx('ladrillo')}.; a=sinRepetir(tS,p/uMet[int(A)],A,r1.g); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.8+.4*r1.r); rug=n.b;`,
             cordon: `float A=${idx('cordon_granito')}.; a=texture(tS,vec3(p/uMet[int(A)]+vWP.y,A)); n=vec4(.5,.5,.8,1.); c=a.rgb*(.75+.45*r2.r); rug=.85;`,
@@ -329,9 +342,9 @@ export class Motor {
             cordon: `// Pintura amarilla gastada en los tramos donde no se estaciona.
               { vec2 i=floor(p/23.); float am=step(.66,hash2(i).x)*smoothstep(.30,.50,r2.g*.6+r1.r*.4); c=mix(c,vec3(.62,.42,.05)*(.7+.5*r2.r),am*.8); }`,
           }[tipo] ?? ''}
-          ${tipo === 'asfalto' || tipo === 'vereda' || tipo === 'pasto' ? `// Hojas secas y papelitos, más juntos cerca del cordón y en la sombra de los árboles.
+          ${tipo === 'asfalto' || tipo === 'vereda' || tipo === 'baldosas' || tipo === 'pasto' ? `// Hojas secas y papelitos, más juntos cerca del cordón y en la sombra de los árboles.
           { float lh=length(vWP-cameraPosition); if(lh<34.){ float de=smoothstep(.44,.70,texture2D(tR,p/13.+.7).b)*${tipo === 'asfalto' ? '.38' : '.85'}; for(int z=0;z<2;z++){ vec2 g=p/(z==0?.42:.31)+float(z)*9.7, i=floor(g), h=hash2(i+float(z)*13.), h2=hash2(i.yx+5.); if(h.x<de*.55){ vec2 q=(fract(g)-.5-(h2-.5)*.55)*(z==0?.42:.31); float an=h.y*6.28, ca=cos(an), sa=sin(an); q=vec2(ca*q.x+sa*q.y,-sa*q.x+ca*q.y); bool papel=h2.y>.93; float d=papel?max(abs(q.x)/.045,abs(q.y)/.032):length(vec2(q.x/.055,q.y/(.024*(1.-.5*abs(q.x)/.055)+.001))); float ho=smoothstep(1.05,.85,d)*smoothstep(34.,22.,lh); vec3 k=papel?vec3(.72,.70,.64):mix(vec3(.34,.20,.05),mix(vec3(.55,.40,.07),vec3(.20,.24,.05),step(.6,h2.x)),h2.y); c=mix(c,k*(.75+.5*r2.g),ho*.92); c*=1.-.35*smoothstep(1.7,1.,d)*(1.-ho); } } } }` : ''}
-          float uMj=uMojado${tipo === 'vereda' || tipo === 'plazoleta' ? '*mix(.25,1.,alAire(vWP.xz))' : ''}; charco=0.; if(uMj>0.){ charco=smoothstep(.50,.63,r1.g*.62+r2.b*.38)*uMj*${({ asfalto: '1.', empedrado: '.75', vereda: '.4', plazoleta: '.6', pintura: '.8' })[tipo] ?? '0.'}; charco=max(charco,hoyo*smoothstep(.1,.6,uMj)); c*=mix(1.,.60,uMj); c*=mix(1.,.62,charco); rug=mix(rug,max(rug*.45,.20),uMj); rug=mix(rug,.04,charco); n.xy=mix(n.xy,vec2(.5),max(charco*.97,uMj*.45)); }
+          float uMj=uMojado${tipo === 'vereda' || tipo === 'baldosas' || tipo === 'plazoleta' ? '*mix(.25,1.,alAire(vWP.xz))' : ''}; charco=0.; if(uMj>0.){ charco=smoothstep(.50,.63,r1.g*.62+r2.b*.38)*uMj*${({ asfalto: '1.', empedrado: '.75', vereda: '.4', baldosas: '.4', plazoleta: '.6', pintura: '.8' })[tipo] ?? '0.'}; charco=max(charco,hoyo*smoothstep(.1,.6,uMj)); c*=mix(1.,.60,uMj); c*=mix(1.,.62,charco); rug=mix(rug,max(rug*.45,.20),uMj); rug=mix(rug,.04,charco); n.xy=mix(n.xy,vec2(.5),max(charco*.97,uMj*.45)); }
           ${tipo === 'pintura' ? 'diffuseColor.rgb*=mix(1.,.8,uMojado);' : 'diffuseColor.rgb*=c;'} nTS=vec3((n.xy*2.-1.)*${opc.rel ?? '1.'},1.); if(uLluvia>0.&&charco>.05){ float l=length(vWP-cameraPosition); if(l<24.) nTS.xy+=ondas(p)*charco*uLluvia*.13*pow(1.-l/24.,1.5); } }
           ${tipo === 'pintura' ? '{vec2 p=vec2(vWP.x,-vWP.z); diffuseColor.rgb*=.85+.3*texture2D(tR,p/5.).r;}' : ''}`)
           .replace('#include <opaque_fragment>', opc.canto || tipo === 'pasto' ? '#include <opaque_fragment>' : `
@@ -633,7 +646,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     const reja = K.find(k => /reja|sumidero|rejilla/.test(k.nombre)), otros = K.filter(k => k !== reja), tapas = otros.filter(k => /cloaca|camara/.test(k.nombre)), resto = otros.filter(k => !/cloaca|camara/.test(k.nombre));
     const pone = (k, x, z, a, e = 1) => { const c = Math.cos(a), t = Math.sin(a), w = k.ancho_m / 2 * e, h = k.alto_m / 2 * e, y = .006, q = (u, v) => [x + c * u - t * v, y, z + t * u + c * v]; l.push({ p: [...q(-w, h), ...q(w, h), ...q(w, -h), ...q(-w, -h)], uv: k.uv, n: [0, 1, 0] }); };
     for (const e of d.ejes) { let u = 0, prox = 6 + az() * 8; for (let i = 0; i + 3 < e.p.length; i += 2) { const dx = e.p[i + 2] - e.p[i], dz = e.p[i + 3] - e.p[i + 1], L = Math.hypot(dx, dz); if (L < .01) continue; const a = Math.atan2(dz, dx); while (prox < u + L) { const t = (prox - u) / L, o = (az() - .5) * (e.w - 2.4), x = e.p[i] + dx * t - dz / L * o, z = e.p[i + 1] + dz * t + dx / L * o, r = az(); if (r < .3) pone(tapas[az() * tapas.length | 0], x, z, az() * 6.28); else { const k = resto[az() * resto.length | 0]; pone(k, x, z, a + (/parche|huella/.test(k.nombre) ? (az() - .5) * .08 : az() * 6.28), .8 + az() * .8); } prox += 3.5 + az() * 8; } u += L; } }
-    manchas(d, K, pone); rieles(this, d);
+    manchas(d, K, pone); rieles(this, d); this.veredaC.ponerMapa(d, veredas(this, d));
     this.matCalco ??= this.vestir(new T.MeshStandardMaterial({ map: this.tK, transparent: true, depthWrite: false, roughness: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -24, side: T.DoubleSide }), { claves: 'calco' });
     const o = this.laminas(l, this.matCalco, false); if (o) this.pisos.push(o);
   }
@@ -727,7 +740,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     // Moja rápido y seca despacio. Las gotas corren según la velocidad: quieto, para abajo; andando, para arriba y para atrás.
     if (this.meta) { const u = this.u, M = this.meta; if (u.uMojado.value !== M.moja) u.uMojado.value += Math.max(-dt * .025, Math.min(dt * .12, M.moja - u.uMojado.value)); if (u.uLluvia.value !== M.lluvia) u.uLluvia.value += Math.max(-dt * .15, Math.min(dt * .2, M.lluvia - u.uLluvia.value)); const v = Math.abs(h[5]), c = u.uCorre.value, f = v < 5 ? -.05 - .01 * v : Math.min(.55, (v - 5) * .05); c.z = f; c.x += f * dt; c.y -= Math.min(.8, v * .05) * dt; }
     const locales = () => [...(this.sect ?? []).filter(q => q.luces && Math.hypot(q.cx - h[31], q.cz - h[32]) < 300).map(q => q.luces), ...(this.ciudad?.cerca ?? []).filter(q => q.luces && q.d < 200).flatMap(q => q.luces)]; this.frentes.cuadro(cam.position.x, cam.position.z, noche, locales);
-    this.balcones.cuadro(cam.position.x, cam.position.z, () => [...(this.sect ?? []).filter(q => q.frentes && Math.hypot(q.cx - cam.position.x, q.cz - cam.position.z) < 260).map(q => q.frentes), ...(this.ciudad?.cerca ?? []).filter(q => q.frentes && q.d < 200).flatMap(q => q.frentes)]);
+    this.veredaC.cuadro(cam.position.x, cam.position.z); this.balcones.cuadro(cam.position.x, cam.position.z, () => [...(this.sect ?? []).filter(q => q.frentes && Math.hypot(q.cx - cam.position.x, q.cz - cam.position.z) < 260).map(q => q.frentes), ...(this.ciudad?.cerca ?? []).filter(q => q.frentes && q.d < 200).flatMap(q => q.frentes)]);
     this.lluvia.cuadro(h[31], h[32], locales, this.refugios, this.luzCambio);
     this.manchas.cerrar(noche, this.u.uMojado.value); this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio, o cada tres en baja y media: cuestan mucho y casi no cambian.

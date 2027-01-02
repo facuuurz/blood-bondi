@@ -38,7 +38,7 @@ export class Clima {
       void main(){ float s=uT*2.6+position.x*9.; t=fract(s); float k=floor(s); vec2 r=fract(sin(vec2(k*12.99+position.x*78.2,k*39.3+position.y*41.7))*43758.5)*40.;
         vec2 c=mod(r-uOjo.xz,40.)-20.+uOjo.xz; vec3 p=vec3(c.x,.03,c.y); float l=length(p-uOjo); vec3 lado=normalize(vec3(-(p.z-uOjo.z),0.,p.x-uOjo.x));
         vec2 b=c-uBus.xy; vec2 f=vec2(dot(b,uBus.zw),b.y*uBus.z-b.x*uBus.w); luz=uNoche*uFarol*farol(c)*.35; a=(esq.z<uCuanta&&!(abs(f.x)<5.6&&abs(f.y)<1.3)&&!tapado(p))?smoothstep(20.,8.,l):0.; q=esq.xy; p+=lado*esq.x*(.03+t*.07)+vec3(0.,esq.y*(.05+.07*sin(t*3.14)),0.); ${PROY} }`,
-      fragmentShader: 'uniform vec3 uLuzG; varying float a,t; varying vec2 q; varying vec3 luz; void main(){ float c=smoothstep(.22,.0,abs(q.y-(.15+q.x*q.x*.8))); gl_FragColor=vec4(uLuzG+luz,a*c*(1.-t)*.5); }' }), 8);
+      fragmentShader: 'uniform vec3 uLuzG; varying float a,t; varying vec2 q; varying vec3 luz; void main(){ float c=smoothstep(.16,.0,abs(q.y-(.15+q.x*q.x*.8)))*smoothstep(.18,.55,abs(q.x)); gl_FragColor=vec4(uLuzG+luz,a*c*(1.-t)*.5); }' }), 8);
     // Haz de los faros: dos conos que se ven cuando hay aire cargado.
     const cono = new T.BufferGeometry(), v = [], n = [], k = 20; for (const z of [-.86, .86]) for (let i = 0; i < k; i++) { const p = j => { const a = j / k * Math.PI * 2; return [[5.5, .98, z], [20, .98 + Math.sin(a) * 2.1 - .7, z * 1.6 + Math.cos(a) * 3.1], [0, Math.sin(a), Math.cos(a)]]; }, A = p(i), B = p(i + 1); v.push(...A[0], ...A[1], ...B[1]); n.push(...A[2], ...A[2], ...B[2]); }
     cono.setAttribute('position', new T.Float32BufferAttribute(v, 3)); cono.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); caja(cono);

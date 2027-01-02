@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 13:29
-**Tarea en curso:** CI-04 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 13:55
+**Tarea en curso:** CI-05 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -29,6 +29,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | CI-01 Plantas bajas | cerrada | ver historial |
 | CI-02 Edificios | cerrada | ver historial |
 | CI-03 Calle | cerrada | ver historial |
+| CI-04 Vereda | cerrada | ver historial |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
 | JU-01 a JU-07 Juego y cierre | abiertas | |
@@ -267,3 +268,14 @@ Los milisegundos varían hasta ±3 entre una medida y otra en alta y ultra: sirv
 - Las rampas van con CI-04. De paso, las medianeras y los bloques modernos quedaron con colores más lavados.
 - Costo: cuatro órdenes de dibujo más. El trabajo extra es de la placa gráfica y no lo puedo medir acá. Descarga: nada.
 - Recursos: propio, con los materiales que ya estaban.
+
+## CI-04
+
+- **Cada frente con su vereda**: nueve panes, loseta, cemento alisado o granito, en varios colores, desde la pared hasta el cordón. Tres de cada diez quedan con la vainilla o la de 64 panes que ya estaban.
+- Baldosas de otro tono, hundidas y remiendos de cemento. Humedad contra la pared, mugre contra el cordón y el medio pulido de tanto pasar.
+- **Rampas** con baldosa amarilla de botones donde empieza cada senda: 1.051 en el mapa del centro.
+- **Canteros** con tierra y borde al pie de los árboles; en cuatro de cada diez, raíces que levantan baldosas. Bolsas de basura y cajas junto al contenedor, siempre del lado de la vereda. Solo cerca, y no en baja.
+- Ya estaban: mesas de bar, puestos de diarios y de flores, macetas.
+- De paso: las salpicaduras de la lluvia ya no parecen sonrisas.
+- Costo en media: 391 → 393 órdenes de dibujo; procesador 4,8 → 5,8 ms en una sola medida de cada una (otro proceso corría a la vez, no es concluyente).
+- Recursos: propio. Datos de cordones y frentes del GCBA y OpenStreetMap que ya estaban acreditados.
