@@ -47,6 +47,7 @@ Los récords y los ajustes quedan en el navegador. El juego no manda datos a nin
 - `web/motor.js`: luz, sombras, materiales y modelos. `web/gente.js`: la gente animada.
 - `web/clima.js`: lluvia, halos, haz de los faros, marcas de frenada y palomas.
 - `web/fusion.js`: une piezas para mandar menos órdenes de dibujo.
+- `web/vistas.js`: decide qué se dibuja en la imagen, en el espejo, en el reflejo y en las sombras.
 - `web/juego.js`: carga, menús, tablero, cámaras y ritmo del juego.
 - `web/sucesos.js`: decide qué pasa en la calle en cada viaje. `web/escena.js`: lo dibuja.
 - `web/memoria.js`: cómo está armada la memoria que comparten la página y Blood, y los modos de juego.

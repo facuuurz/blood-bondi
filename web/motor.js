@@ -8,7 +8,8 @@ import { Cabina } from './cabina.js';
 import { Carteles, TramBondi } from './flota.js';
 import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
-import { piezas, fusionar, cuerpoDeSombra, Sombras, subir } from './fusion.js';
+import { piezas, fusionar, cuerpoDeSombra, Sombras, subir, unir } from './fusion.js';
+import { Mira, Lista, Sombrario, esfera, CLASE, unSoloCuerpo } from './vistas.js';
 
 const V3 = T.Vector3, M4 = T.Matrix4, Q = T.Quaternion;
 const ARR = new T.Vector3(0, 1, 0);
@@ -64,6 +65,7 @@ float farol(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.2); return L.b*mix(exp(-max(vWP.
 vec2 hash2(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 `;
 
+const EJX = new V3(1, 0, 0);
 export class Motor {
   constructor(cv, calidad, extra = {}) {
     this.cv = cv; this.nivel = calidad; this.q = { ...CALIDADES[calidad], ...extra }; this.reloj = 0; this.cuadros = 0;
@@ -75,7 +77,7 @@ export class Motor {
     this.esc.matrixWorldAutoUpdate = false; this.mapa.updateMatrixWorld = () => { };
     this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uLuz3: { value: null }, uLuz3R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uRebote: { value: new T.Color() }, uSolC: { value: new T.Color() }, uFoco: { value: new T.Vector4() }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
     this.camR = new T.PerspectiveCamera(); this.pisos = []; this.final = { nitidez: .35, brillo: 1, grano: .5 };
-    this.vestidos = []; this.rodales = []; this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
+    this.vestidos = []; this.rodales = []; this.mira = new Mira(); this.miraE = new Mira(); this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
     this.rtEsp = new T.WebGLRenderTarget(1024, 232, { type: T.HalfFloatType, samples: 2 }); this.rtEsp.texture.wrapS = T.RepeatWrapping; this.rtEsp.texture.repeat.x = -1; this.rtEsp.texture.offset.x = 1; this.rtEsp.texture.wrapT = T.RepeatWrapping; this.rtEsp.texture.repeat.y = -1; this.rtEsp.texture.offset.y = 1;
   }
 
@@ -104,8 +106,9 @@ export class Motor {
         .replace('#include <fog_fragment>', `{ vec3 d_=vWP-cameraPosition; float l_=length(d_); float f_=1.-exp(-pow(l_/uNieblaD.x,1.45)); float s_=pow(max(dot(d_/l_,uSol),0.),5.);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uNiebla,uNieblaSol,s_*uNieblaD.y),f_); }`);
       extra?.(s);
-      if (/^(gl|hoja|nombres|letrero|cartel)$/.test(claves)) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if(uFoco.w>.5){ vec3 o_=uFoco.xyz-cameraPosition, p_=vWP-cameraPosition; float t_=clamp(dot(p_,o_)/dot(o_,o_),0.,1.), r_=length(p_-o_*t_); if(t_<.9&&r_<mix(3.4,2.3,t_)+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5)*1.1) discard; }`);
+      // De afuera, lo que queda entre la cámara y el colectivo se va deshaciendo de a poco, con borde ancho para que no salte.
+      if (/^(gl|hoja|nombres|letrero|cartel|pieza|parada|frente|hito|rotulo|ciudadh|auto.*)$/.test(claves)) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if(uFoco.w>.5){ vec3 o_=uFoco.xyz-cameraPosition, p_=vWP-cameraPosition; float t_=clamp(dot(p_,o_)/dot(o_,o_),0.,1.), r_=length(p_-o_*t_), ve_=${/^(auto|rotulo)/.test(claves) ? 'max(smoothstep(.7,2.1,r_),smoothstep(.34,.52,t_))' : 'max(smoothstep(mix(1.7,1.2,t_),mix(3.8,2.7,t_),r_),smoothstep(.62,.84,t_))'}; if(ve_<.999&&ve_<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; }`);
     };
     const c0 = m.customProgramCacheKey?.bind(m); m.customProgramCacheKey = () => clave2 + (claves || (extra ? extra.toString().length + m.uuid : '')) + 'v' + dentro + this.q.casc; this.vestidos.push(m); return m;
   }
@@ -151,12 +154,20 @@ export class Motor {
 
   componer() {
     this.ao = null; const q = this.q, w = this.cv.width, h = this.cv.height; this.comp?.dispose?.();
-    const rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: q.msaa });
+    const rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: q.msaa, depthTexture: q.gtao ? new T.DepthTexture(w, h, T.UnsignedIntType) : null });
     const c = this.comp = new T.EffectComposer(this.r, rt); c.setPixelRatio(1); c.setSize(w, h); c.addPass(new T.RenderPass(this.esc, this.cam));
-    if (q.gtao) { const g = this.ao = new T.GTAOPass(this.esc, this.cam, w >> 1, h >> 1); g.output = T.GTAOPass.OUTPUT.Default; g.blendIntensity = .85; const ov = g._overrideVisibility; if (ov) g._overrideVisibility = () => { ov.call(g); const quita = o => { if (o?.visible) { o.visible = false; g._visibilityCache.push(o); } }; for (const R of this.rodales) R.niv.forEach((l, k) => { if (l.hojas || k) l.forEach(quita); }); for (const t of this.autos) for (const k of t) if (k.lod) k.m.forEach(q => quita(q.m)); quita(this.rotulos.m); for (const c of this.ciudad?.cerca ?? []) if (c.st === 1) c.o?.forEach(quita); for (const o of [this.flechas, this.domo, this.clima?.gotas, this.clima?.salpica, this.clima?.haz, this.clima?.halos, this.clima?.huellas]) if (o?.visible) { o.visible = false; g._visibilityCache.push(o); } }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
+    if (q.gtao) { const g = this.ao = new T.GTAOPass(this.esc, this.cam, w >> 1, h >> 1); g.output = T.GTAOPass.OUTPUT.Default; g.blendIntensity = .85;
+      // Usa la profundidad de la imagen ya dibujada. Antes dibujaba toda la ciudad otra vez nada más que para esto.
+      g.setGBuffer(c.renderTarget1.depthTexture); g.normalRenderTarget ??= { setSize() { }, dispose() { } }; const pinta = g.render; g.render = (r, e, l, ...x) => { for (const m of [g.gtaoMaterial, g.pdMaterial, g.depthRenderMaterial]) m.uniforms.tDepth.value = l.depthTexture; pinta.call(g, r, e, l, ...x); }; g.updateGtaoMaterial({ radius: .7, distanceExponent: 1.4, thickness: 1, scale: 1.1, samples: 12, screenSpaceRadius: false }); c.addPass(g); }
     this.bloom = null; if (q.bloom) { this.bloom = new T.UnrealBloomPass(new T.Vector2(w >> 1, h >> 1), .2, .5, 1); c.addPass(this.bloom); }
     this.tono = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, g: { value: new V3(1, 1, 1) }, s: { value: .9 }, n: { value: 0 }, gr: { value: 0 }, px: { value: new T.Vector2(.001, .001) }, t: this.u.uT }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 g; uniform float s,n,gr,t; uniform vec2 px; varying vec2 u; vec3 T(vec2 o){ return max(texture2D(tDiffuse,u+o*px).rgb,0.); } void main(){ vec3 c=T(vec2(0.)); if(n>0.){ vec3 a=T(vec2(0.,1.)),b=T(vec2(0.,-1.)),e=T(vec2(1.,0.)),f=T(vec2(-1.,0.)); vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f))); c=clamp(c+(c-(a+b+e+f)*.25)*n*1.6,lo*.92,hi*1.08); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,s)*g; c=c*mix(.84,1.07,smoothstep(.01,.42,l)); vec2 q=u-.5; c*=1.-dot(q,q)*.42; float gn=fract(sin(dot(floor(u/px),vec2(12.9898,78.233))+fract(t)*91.7)*43758.5453)-.5; c*=1.+gn*.045*gr; gl_FragColor=vec4(c,1.); }' }); c.addPass(this.tono);
     c.addPass(new T.OutputPass()); if (!q.msaa) c.addPass(new T.SMAAPass(w, h));
+  }
+
+  /** Compila lo que haya en la escena, a la vista o no, para la misma salida en la que se dibuja: si no, se compila todo dos veces. */
+  async compilar(ms) {
+    const r = this.r, o = []; this.esc.traverse(x => { if (!x.visible) { o.push(x); x.visible = true; } }); let p; const H = this.huecoG ??= Object.assign(new T.Mesh(new T.BufferGeometry(), this.matCiudadH), { frustumCulled: false }); H.receiveShadow = H.castShadow = true; this.esc.add(H);
+    try { r.setRenderTarget(this.comp.renderTarget1); p = r.compileAsync(this.esc, this.cam); } catch { } r.setRenderTarget(null); this.esc.remove(H); o.forEach(x => x.visible = false); await Promise.race([p, new Promise(f => setTimeout(f, ms))]).catch(() => { });
   }
 
   talle(w, h, px) { const d = Math.min(px ?? devicePixelRatio, this.q.px) * (this.escala ?? 1); this.cv.width = Math.max(2, w * d | 0); this.cv.height = Math.max(2, h * d | 0); this.r.setViewport(0, 0, this.cv.width, this.cv.height); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.comp?.setSize(this.cv.width, this.cv.height); this.csm?.updateFrustums(); this.rtR?.setSize(Math.max(2, this.cv.width / (this.q.reflejos || 2) | 0), Math.max(2, this.cv.height / (this.q.reflejos || 2) | 0)); this.ajustarFinal(); }
@@ -225,6 +236,8 @@ export class Motor {
             empedrado: `float A=${idx('empedrado')}.; a=texture(tS,vec3(p/uMet[int(A)],A)); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.72+.5*r1.r); rug=n.b*.92;`,
             vereda: `float A=${idx('vereda_vainilla')}., B=${idx('vereda_64panes')}.; vec2 blq=floor(p/61.+r3.rg*.02); float k=step(.55,hash2(blq).x);
               a=mix(texture(tS,vec3(p/uMet[int(A)],A)),texture(tS,vec3(p/uMet[int(B)],B)),k); n=mix(texture(tSn,vec3(p/uMet[int(A)],A)),texture(tSn,vec3(p/uMet[int(B)],B)),k);
+              // Cuando una baldosa ocupa pocos píxeles, el dibujo y el relieve se apagan hacia su promedio: si no, vibran.
+              { float pie=max(length(dFdx(p)),length(dFdy(p))), q=smoothstep(.006,.030,pie); a.rgb=mix(a.rgb,mix(textureLod(tS,vec3(p/uMet[int(A)],A),7.).rgb,textureLod(tS,vec3(p/uMet[int(B)],B),7.).rgb,k),q*.9); n=mix(n,vec4(.5,.5,n.b,n.a),smoothstep(.004,.016,pie)); }
               c=a.rgb*1.75*(.74+.46*r1.r)*(.86+.28*r2.b); c=mix(c,c*vec3(.74,.72,.70),smoothstep(.58,.74,r1.g)); rug=n.b;`,
             pasto: `float A=${idx('cesped')}., B=${idx('tierra')}.; float k=smoothstep(.62,.72,r1.r*.6+r2.r*.4); a=mix(sinRepetir(tS,p/uMet[int(A)],A,r1.g),texture(tS,vec3(p/uMet[int(B)],B)),k); n=mix(texture(tSn,vec3(p/uMet[int(A)],A)),texture(tSn,vec3(p/uMet[int(B)],B)),k); c=a.rgb*(.75+.5*r1.b); rug=1.;`,
             plazoleta: `float A=${idx('hormigon')}., B=${idx('ladrillo')}.; a=sinRepetir(tS,p/uMet[int(A)],A,r1.g); n=texture(tSn,vec3(p/uMet[int(A)],A)); c=a.rgb*(.8+.4*r1.r); rug=n.b;`,
@@ -241,7 +254,7 @@ export class Motor {
               { vec2 g=p/3.1, i=floor(g), h=hash2(i+7.); float d=length((fract(g)-.5-(h-.5)*.6)*3.1+(r2.gb-.5)*.5); float ac=smoothstep(.34*h.y+.10,.02,d)*step(h.x,.20); c*=1.-.62*ac; rug=mix(rug,.42,ac*.7); }`,
             vereda: `float ld=length(vWP-cameraPosition), cerca=smoothstep(46.,14.,ld);
               // Baldosas cambiadas, flojas o que faltan, y chicles pisados.
-              { vec2 i=floor(p/.4), h=hash2(i); float mas=step(.5,r3.r); c*=1.+(h.y-.5)*.11*cerca; if(h.x>.988-.012*mas){ float fa=step(.5,h.y); vec2 b=abs(fract(p/.4)-.5); float ad=step(max(b.x,b.y),.475); c=mix(c,mix(c*1.5+.03,vec3(.10,.09,.08)*(.6+.8*r2.r),fa),ad*.85*cerca); n.xy=mix(n.xy,vec2(.5),ad*fa*.8); rug=mix(rug,1.,fa*ad); }
+              { vec2 i=floor(p/.4), h=hash2(i); float mas=step(.5,r3.r); c*=1.+(h.y-.5)*.11*cerca; if(h.x>.988-.012*mas){ float fa=step(.5,h.y); vec2 b=abs(fract(p/.4)-.5); float ad=smoothstep(.49,.46,max(b.x,b.y)); c=mix(c,mix(c*1.5+.03,vec3(.10,.09,.08)*(.6+.8*r2.r),fa),ad*.85*cerca); n.xy=mix(n.xy,vec2(.5),ad*fa*.8); rug=mix(rug,1.,fa*ad); }
                 vec2 g=p/.9, k=floor(g), w=hash2(k+3.); float ch=smoothstep(.030,.018,length((fract(g)-.5-(w-.5)*.8)*.9))*step(.62,w.x); c*=1.-.5*ch*cerca; }
               c*=mix(1.,.80,smoothstep(.45,.75,texture2D(tR,p/2.7).r)*.8);`,
             cordon: `// Pintura amarilla gastada en los tramos donde no se estaciona.
@@ -262,8 +275,7 @@ export class Motor {
     };
     // Fachadas.
     const nf = this.fach.length, rev = idx('revoque'), mem = idx('membrana_aluminio');
-    this.matCiudad = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: false, side: T.DoubleSide, shadowSide: T.DoubleSide });
-    this.vestir(this.matCiudad, { claves: 'ciudad', extra: s => {
+    const fachada = s => {
       const gan = Array.from({ length: 64 }, (_, i) => Math.min(3.2, Math.max(.9, .34 / (capas.media?.[i] ?? .34)))); for (let i = this.local0; i < 64; i++) gan[i] = 1; const tam = Array.from({ length: 64 }, (_, i) => new T.Vector2(this.fach[i]?.ancho_m ?? 6, this.fach[i]?.alto_m ?? 4.2)); Object.assign(s.uniforms, comunes, { uTam: { value: tam }, uMed: { value: Array.from({ length: 64 }, (_, i) => this.fach[i]?.tipo === 'medianera' ? 1 : 0) }, uGan: { value: gan }, tF: { value: this.tF }, tFn: { value: this.tFn }, tFe: { value: this.tFe } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float capa; attribute vec4 tinte; attribute vec2 uvF; varying vec2 vF; varying vec3 vTin; flat varying float vCap;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uvF; vTin=tinte.rgb; vCap=capa;');
@@ -295,7 +307,9 @@ export class Motor {
         .replace('#include <normal_fragment_maps>', `{ vec3 nw=inverseTransformDirection(normal,viewMatrix); if(abs(nw.y)<.7){ vec3 t=normalize(cross(vec3(0.,1.,0.),nw)); nw=normalize(t*nTS.x+vec3(0.,1.,0.)*nTS.y+nw*1.05); } normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=fE*2.6;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vec3(.09),vid); material.diffuseColor*=mix(1.,.55,vid);');
-    } });
+    };
+    // Dos copias: la común y la que se deshace cuando tapa al colectivo. La segunda se usa solo en la cuadra que molesta.
+    [this.matCiudad, this.matCiudadH] = ['ciudad', 'ciudadh'].map(claves => this.vestir(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: false, side: T.DoubleSide, shadowSide: T.DoubleSide }), { claves, extra: fachada }));
     // Agua del Riachuelo y los diques.
     this.matAgua = this.vestir(new T.MeshStandardMaterial({ color: 0x2b2a1f, roughness: .12, metalness: 0 }), { claves: 'agua', extra: s => {
       s.uniforms.tA = { value: this.tA };
@@ -342,7 +356,9 @@ export class Motor {
       const extra = /^librea_/.test(m.name) ? s => this.pintado(s) : /^vidrio/.test(m.name) ? s => this.parabrisas(s) : null;
       this.vestir(m, { dentro: dentro.has(o) ? 1 : 0, claves: 'bus' + (extra ? m.name.slice(0, 6) : ''), extra }); } });
     if (this.meshEsp) this.meshEsp.material = new T.MeshBasicMaterial({ map: this.rtEsp.texture, toneMapped: true });
-    { const q = piezas(b), t = new Set(); this.nb.techo?.traverse(o => o.isMesh && t.add(o.geometry)); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); this.somBus = [q, q.filter(p => !t.has(p.g))].map(l => { const m = this.sombras.malla(cuerpoDeSombra(l)); b.add(m); return m; }); }
+    { const q = piezas(b), t = new Set(); this.nb.techo?.traverse(o => o.isMesh && t.add(o.geometry)); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); const ad = new Set(); for (const k of ['interior', 'volante', 'aguja_velocidad', 'aguja_bronca', 'colgantes', 'flecos']) this.nb[k]?.traverse(o => o.isMesh && ad.add(o.geometry));
+      // Primero lo de afuera y al final lo de adentro: en las sombras de lejos se dibuja solo la primera parte.
+      this.somBus = [q, q.filter(p => !t.has(p.g))].map(l => { const fuera = l.filter(p => !ad.has(p.g)), m = this.sombras.malla(cuerpoDeSombra([...fuera, ...l.filter(p => ad.has(p.g))])), n = cuerpoDeSombra(fuera).index.count; m.onBeforeShadow = (r, o, c, cs) => m.geometry.setDrawRange(0, cs === this.csm.lights[0].shadow.camera ? Infinity : n); b.add(m); return m; }); this.busDentro = [...ad]; }
     this.techo = this.nb.techo; this.luzInt = [new T.PointLight(0xfff0d8, 0, 6, 1.6), new T.PointLight(0xfff0d8, 0, 6, 1.6)]; this.luzInt.forEach((l, i) => { l.position.set(i ? 1.2 : -3, 2.55, 0); b.add(l); });
     this.cartelTx = new T.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 1024, height: 192 })); this.cartelTx.colorSpace = T.SRGBColorSpace; this.cartelTx.flipY = false;
     for (const m of this.mb.cartel ?? []) { m.map = null; m.color.set(0); m.emissive.set(0xffffff); m.emissiveMap = this.cartelTx; m.emissiveIntensity = 1.3; m.needsUpdate = true; }
@@ -371,17 +387,18 @@ export class Motor {
     for (const t of this.TIPOS) {
       const inst = [], base = (nod[t] ?? nod[t + '_cuerpo']).matrixWorld, de = (...s) => s.flatMap(x => nod[t + x] ? piezas(nod[t + x], base, x === '_ruedas' ? { rueda: true, ancho: kindAncho(t) } : null) : []), l0 = de('_cuerpo', '_ruedas'), l1 = de('_lod'); inst.hayL = l1.length > 0;
       for (const [l, lod] of [[l0, 0], [l1, 1]]) {
-        if (!l.length) continue; const matriz = new T.InstancedBufferAttribute(new Float32Array(150 * 16), 16); matriz.setUsage(T.DynamicDrawUsage); const giro = new T.InstancedBufferAttribute(new Float32Array(150 * 2), 2); giro.setUsage(T.DynamicDrawUsage); const niv = { lod, matriz, giro, gira: false, n: 0, m: [] };
-        for (const p of fusionar(l, /^(pintura|vidrio|faro|luz_freno)/)) {
-          const mt = p.mt.clone(); mt.name = p.mt.name; if (/^vidrio/.test(mt.name)) { mt.roughness = .05; mt.metalness = .1; mt.color.set(0x0b0e11); mt.transparent = false; mt.opacity = 1; } if (/^pintura/.test(mt.name)) { mt.roughness = .32; mt.metalness = .15; }
-          const luz = /^luz_freno/.test(mt.name) ? 1 : /^faro/.test(mt.name) ? 2 : 0; if (luz) { mt.emissive.set(luz === 1 ? 0xff1408 : 0xfff0d0); mt.emissiveIntensity = 1; } const pint = mt.name === 'pintura';
-          const m = new T.InstancedMesh(p.g, mt, 1); m.instanceMatrix = matriz; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; if (luz || pint) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(150 * 3).fill(1), 3); m.instanceColor.setUsage(T.DynamicDrawUsage); }
-          const gira = !!p.g.attributes.eje; if (gira) { p.g.setAttribute('giro', giro); niv.gira = true; }
-          this.vestir(mt, { claves: 'auto' + luz + (pint ? 'p' : '') + (gira ? 'r' : ''), extra: gira ? s => this.rodar(s) : luz ? s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor.rgb;'); } : null }); this.esc.add(m); niv.m.push({ m, luz, pint });
+        if (!l.length) continue; const inst_ = (w, v = 0) => { const a = new T.InstancedBufferAttribute(new Float32Array(150 * w).fill(v), w); a.setUsage(T.DynamicDrawUsage); return a; }, niv = { lod, matriz: inst_(16), giro: inst_(2), pin: inst_(3, 1), luz: inst_(2), gira: l.some(p => p.rueda), n: 0, nv: 0, m: [] };
+        // Dos mallas por modelo: las cubiertas, que tienen su propia textura, y todo el resto junto.
+        const goma = l.filter(p => p.mt.normalMap), resto = l.filter(p => !p.mt.normalMap).map(p => { const mt = p.mt.clone(); mt.name = p.mt.name; if (/^vidrio/.test(mt.name)) { mt.roughness = .05; mt.metalness = .1; mt.color.set(0x0b0e11); } if (/^pintura/.test(mt.name)) { mt.roughness = .32; mt.metalness = .15; } return { ...p, mt }; });
+        for (const [q, uno] of [[resto, true], [goma, false]]) {
+          if (!q.length) continue; const g = unir(q, true), mt = (q.find(p => p.mt.roughnessMap) ?? q.find(p => p.mt.map) ?? q[0]).mt.clone(); mt.transparent = false; mt.opacity = 1; mt.depthWrite = true; mt.userData = {}; let toca = null; if (niv.gira) { if (!g.attributes.eje) g.setAttribute('eje', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)); g.setAttribute('giro', niv.giro); }
+          if (uno) { const z = new Float32Array(g.attributes.position.count * 3); let k = 0; for (const p of q) { const c = CLASE(p.mt), n = p.g.attributes.position.count, v = [c, p.mt.roughnessMap ? -1 : p.mt.roughness, p.mt.metalness]; for (let e = k + n; k < e; k++) z.set(v, k * 3); } g.setAttribute('pieza', new T.BufferAttribute(z, 3)); g.setAttribute('pin', niv.pin); g.setAttribute('luz', niv.luz); toca = unSoloCuerpo(mt); } else { mt.vertexColors = true; mt.color.setRGB(1, 1, 1); }
+          this.vestir(mt, { claves: 'auto' + (uno ? 1 : 0) + (niv.gira ? 'r' : ''), extra: s => { if (niv.gira) this.rodar(s); toca?.(s); } });
+          const m = new T.InstancedMesh(g, mt, 1); m.instanceMatrix = niv.matriz; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; this.esc.add(m); niv.m.push(m);
         } inst.push(niv);
       }
       // La sombra usa el modelo sencillo, de cerca y de lejos.
-      const g = cuerpoDeSombra(l1.length ? l1 : l0), ms = new T.InstancedBufferAttribute(new Float32Array(150 * 16), 16); ms.setUsage(T.DynamicDrawUsage); if (g) { inst.sombra = this.sombras.muchas(g, ms, 150); inst.ms = ms; this.esc.add(inst.sombra); } this.autos.push(inst);
+const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombrario(this, [[g]], 150, this.esc); inst.ms = new Float32Array(150 * 16); } this.autos.push(inst);
     }
   }
 
@@ -394,22 +411,60 @@ export class Motor {
 
   /** Conjunto de objetos iguales repartidos por el mapa: solo dibuja los cercanos, con menos detalle a lo lejos. */
   rodal(niveles, radios, items, { sombra = true, mas = false } = {}) {
-    const max = mas ? 900 : Math.min(items.length, 900), R = { items, propios: items, radios, cerca: [], niv: niveles.map((n, k) => {
+    const max = mas ? 900 : Math.min(items.length, 900), esf = { y: 0, r: 0 }, R = { items, propios: items, radios, cerca: [], cand: niveles.map(() => []), esf, niv: niveles.map((n, k) => {
       const F = this.fundidos ??= new Map(); if (!F.has(n)) { const q = piezas(n), hojas = q.some(p => p.mt.alphaTest > 0); F.set(n, { hojas, l: fusionar(q, /^luz_(roja|amarilla|verde)$/), s: hojas ? null : cuerpoDeSombra(q) }); }
-      const f = F.get(n), matriz = new T.InstancedBufferAttribute(new Float32Array(max * 16), 16); matriz.setUsage(T.DynamicDrawUsage);
-      const l = f.l.map(p => { const m = new T.InstancedMesh(p.g, this.vestir(p.mt, { claves: 'gl' }), 1); m.instanceMatrix = matriz; m.castShadow = sombra && k < 2 && f.hojas; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.nombre = p.nombre; m.max = max; this.mapa.add(m); return m; });
-      if (sombra && f.s) { const s = this.sombras.muchas(f.s, matriz, max); this.mapa.add(s); l.sombra = s; } l.matriz = matriz; l.hojas = f.hojas; return l; }) };
+      const f = F.get(n); if (!k) { let a = 1e9, b = -1e9, w = 0; for (const p of f.l) { p.g.boundingBox ?? p.g.computeBoundingBox(); const c = p.g.boundingBox; a = Math.min(a, c.min.y); b = Math.max(b, c.max.y); w = Math.max(w, Math.hypot(Math.max(-c.min.x, c.max.x), Math.max(-c.min.z, c.max.z))); } esf.y = (a + b) / 2; esf.r = Math.hypot((b - a) / 2, w); }
+      const lista = new Lista(max), l = f.l.map(p => { const m = new T.InstancedMesh(p.g, this.vestir(p.mt, { claves: 'gl' }), 1); m.instanceMatrix = lista.at; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; m.nombre = p.nombre; m.max = max; this.mapa.add(m); return m; });
+      l.hojas = f.hojas; l.vista = { imagen: lista }; if (f.hojas) { l.vista.espejo = new Lista(Math.min(max, 200)); if (this.q.reflejos) l.vista.reflejo = new Lista(Math.min(max, 400)); } return l; }) };
+    // Las sombras tienen su lista: las tira también lo que está fuera de cuadro. Los árboles usan el modelo liviano.
+    if (sombra) { const k = R.niv[0].hojas ? Math.min(1, niveles.length - 1) : 0, f = this.fundidos.get(niveles[k]); R.ls = new Sombrario(this, f.hojas ? f.l.map(p => [p.g, p.mt]) : f.s ? [[f.s]] : [], Math.min(max, 400), this.mapa); R.candS = []; R.lejosS = R.niv[0].hojas ? radios[1] ?? 120 : Math.min(radios[0], this.csm.maxFar + 15); }
     this.rodales.push(R); return R;
   }
-  repartir(R, px, pz) { const n = R.niv.map(() => 0); R.cerca.length = 0;
-    for (let i = 0; i < R.items.length; i++) { const it = R.items[i], d = Math.hypot(it.x - px, it.z - pz); let k = 0; while (k < R.radios.length && d > R.radios[k]) k++; if (k >= R.niv.length) continue; const c = n[k]; if (!R.niv[k].length || c >= R.niv[k][0].max) continue; n[k]++; if (k === 0) R.cerca.push(i); it.m.toArray(R.niv[k].matriz.array, c * 16); }
-    R.niv.forEach((l, k) => { for (const m of l) { m.count = n[k]; m.visible = n[k] > 0; } if (l.sombra) l.sombra.count = n[k]; if (l.matriz) subir(l.matriz, n[k]); }); }
+  /** Separa lo cercano por nivel de detalle y arma la lista de las sombras. No depende de para dónde se mira. */
+  repartir(R, px, pz) {
+    if (R.antes !== R.items) { R.antes = R.items; this.ensuciar(R); } for (const c of R.cand) c.length = 0; const L = R.ls; if (L) R.candS.length = 0;
+    for (let i = 0; i < R.items.length; i++) { const it = R.items[i], d = Math.hypot(it.x - px, it.z - pz); if (L && d < R.lejosS) R.candS.push(i); let k = 0; while (k < R.radios.length && d > R.radios[k]) k++; if (k >= R.niv.length || !R.niv[k].length) continue; R.cand[k].push(i); }
+  }
+  ensuciar(R) { for (const l of R.niv) for (const v in l.vista) l.vista[v].cambio = true; if (R.ls) for (const l of R.ls.listas) l.cambio = true; }
+  /** De lo cercano, deja en cada lista lo que entra en esa vista. Va en cada cuadro: son unos cientos de cuentas. */
+  tamizar(vista) {
+    const M = vista === 'espejo' ? this.miraE : this.mira, piso = vista !== 'espejo' && this.q.reflejos && this.u.uMojado.value > .5;
+    for (const R of this.rodales) {
+      const ult = R.niv.length - 1; for (const l of R.niv) l.vista[vista]?.empezar(); if (vista !== 'imagen' && !R.niv[0].hojas) continue; if (vista === 'imagen') R.cerca.length = 0;
+      for (let k = 0; k <= ult; k++) { const L = R.niv[vista === 'imagen' ? k : Math.min(k + 1, ult)].vista[vista]; for (const i of R.cand[k]) { const it = R.items[i], [x, y, z, r] = esfera(it, R.esf); if (vista === 'reflejo' ? M.ve(x, -y, z, r) : M.ve(x, y, z, r) || (piso && !R.niv[0].hojas && M.ve(x, -y, z, r))) { if (!k && vista === 'imagen' && L.v < L.max) R.cerca.push(i); L.sumar(i, it); } } }
+      for (const l of R.niv) l.vista[vista]?.cerrar();
+    }
+  }
+  /** Lo mismo para las sombras: cada cascada recibe solo lo que puede tirar sombra adentro de ella. */
+  sombrear() {
+    this.camS ??= this.csm.lights.map(() => new Mira());
+    this.csm.lights.forEach((l, i) => {
+      if (i && !l.shadow.needsUpdate) return; l.shadow.updateMatrices(l); const M = this.camS[i].poner(l.shadow.camera);
+      for (const R of this.rodales) { const L = R.ls?.listas[i]; if (!L) continue; L.empezar(); for (const k of R.candS) { const it = R.items[k], [x, y, z, r] = esfera(it, R.esf); if (M.ve(x, y, z, r)) L.sumar(k, it); } L.cerrar(); }
+      for (const t of this.autos) { const L = t.sombra?.listas[i]; if (!L) continue; let n = 0; const A = t.ms, B = L.at.array; for (let k = 0; k < t.n; k++) { const o = k * 16; if (!M.ve(A[o + 12], A[o + 13] + 1.2, A[o + 14], 5.5)) continue; for (let e = 0; e < 16; e++) B[n * 16 + e] = A[o + e]; n++; } L.n = n; if (n) subir(L.at, n); }
+    });
+  }
+  /** Pone la fachada que se deshace en los edificios que están entre la cámara y el colectivo. */
+  ahuecar(c, x, z) {
+    for (const o of this.huecos ??= []) o.material = this.matCiudad; this.huecos.length = 0; if (!this.u.uFoco.value.w) return;
+    const mira = o => { if (!o?.visible || o.material !== this.matCiudad) return; const g = o.geometry, b = g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox); for (let k = 0; k <= 4; k++) { const X = c.x + (x - c.x) * k * .2, Z = c.z + (z - c.z) * k * .2; if (X > b.min.x - 3.9 && X < b.max.x + 3.9 && Z > b.min.z - 3.9 && Z < b.max.z + 3.9) { o.material = this.matCiudadH; this.huecos.push(o); return; } } };
+    for (const q of this.sect ?? []) mira(q.o); for (const q of this.ciudad?.cerca ?? []) if (q.d < 260) for (const o of q.o ?? []) mira(o);
+  }
+  /** Cambia las copias de todos los grupos por las de otra pasada. */
+  mostrar(vista) { for (const R of this.rodales) for (const l of R.niv) { const v = l.vista[vista] ?? (vista === 'reflejo' ? l.vista.imagen : null), n = v?.n ?? 0; for (const m of l) { if (v) m.instanceMatrix = v.at; m.count = n; m.visible = n > 0; } } }
 
   armarChicos() {
     // Partículas, flechas del recorrido y marca de la parada.
     // Humo y chispas: planos que miran a la cámara, con una nube suave dibujada acá mismo.
-    const lz = document.createElement('canvas'), n = lz.width = lz.height = 128, x = lz.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 30 * Math.sqrt(i / 26), r = 30 - d * .35, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, gr = x.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, n, n); }
-    const g = new T.PlaneGeometry(3.2, 3.2); this.partG = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map: new T.CanvasTexture(lz), transparent: true, opacity: .75, depthWrite: false }), 160); this.partG.frustumCulled = false; this.partG.instanceColor = new T.InstancedBufferAttribute(new Float32Array(480), 3); this.esc.add(this.partG);
+    const g = new T.PlaneGeometry(2, 2); this.partV = new T.InstancedBufferAttribute(new Float32Array(160 * 4), 4); this.partV.setUsage(T.DynamicDrawUsage); g.setAttribute('vida', this.partV); this.partG = new T.InstancedMesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uNoche: this.u.uNoche, uFarol: this.u.uFarol, uNiebla: this.u.uNiebla },
+      vertexShader: 'attribute vec4 vida; attribute vec3 tono; varying vec2 q; varying vec4 a; varying vec3 c,w; void main(){ q=position.xy; a=vida; c=tono; vec4 p=modelMatrix*instanceMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
+      fragmentShader: `uniform float uNoche; uniform vec3 uFarol,uNiebla; varying vec2 q; varying vec4 a; varying vec3 c,w; float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float rui(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float d=length(q); if(d>1.) discard; vec3 col; float k;
+        if(a.y>.5){ k=pow(1.-d,2.); col=c*4.; }
+        else { float s=sin(a.z),t=cos(a.z); vec2 p=mat2(t,-s,s,t)*q; float n=rui(p*1.7+a.w)*.62+rui(p*4.1+a.w*1.7)*.38; k=smoothstep(1.,.15,d+(n-.5)*.75)*(.55+.45*n); col=c*mix(.85+.3*q.y,.10,uNoche)+c*uFarol*uNoche*.16; }
+        // Se apaga contra el piso y cerca del ojo, en vez de cortarse.
+        k*=a.x*smoothstep(.0,.55,w.y)*smoothstep(1.2,4.,length(w-cameraPosition)); gl_FragColor=vec4(col,k);
+      }` }), 160); this.partG.frustumCulled = false; this.partC = new T.InstancedBufferAttribute(new Float32Array(480), 3); g.setAttribute('tono', this.partC); this.esc.add(this.partG);
     const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute([-.6, 0, -.95, .35, 0, 0, .95, 0, 0, 0, 0, -.95, -.6, 0, .95, .35, 0, 0, .95, 0, 0, 0, 0, .95], 3)); f.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
     this.flechas = new T.InstancedMesh(f, new T.MeshBasicMaterial({ color: 0x35b6ff, transparent: true, opacity: .62, side: T.DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }), 12); this.flechas.frustumCulled = false; this.esc.add(this.flechas);
     const z = new T.BufferGeometry(), q = (a, b, c, d) => [a, 0, b, c, 0, b, c, 0, d, a, 0, b, c, 0, d, a, 0, d]; z.setAttribute('position', new T.Float32BufferAttribute([...q(-9, -3.4, 9, -3.2), ...q(-9, -.45, 9, -.25), ...q(-9, -3.4, -8.8, -.25), ...q(8.8, -3.4, 9, -.25)], 3));
@@ -538,7 +593,7 @@ export class Motor {
     // Corta todo lo que queda abajo del piso.
     Pl.setFromNormalAndCoplanarPoint(N.set(0, 1, 0), this.tmpO ??= new V3(0, .02, 0)).applyMatrix4(R.matrixWorldInverse); cp.set(Pl.normal.x, Pl.normal.y, Pl.normal.z, Pl.constant); const p = R.projectionMatrix.elements;
     q.set((Math.sign(cp.x) + p[8]) / p[0], (Math.sign(cp.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); cp.multiplyScalar(2 / cp.dot(q)); p[2] = cp.x; p[6] = cp.y; p[10] = cp.z + 1; p[14] = cp.w; R.projectionMatrixInverse.copy(R.projectionMatrix).invert();
-    const fuera = [...this.pisos, this.flechas, this.zona, this.pin, this.clima.gotas, this.clima.salpica, this.clima.huellas, this.clima.haz].filter(o => o?.visible); fuera.forEach(o => o.visible = false);
+    const fuera = [...this.pisos, this.flechas, this.zona, this.pin, this.clima.gotas, this.clima.salpica, this.clima.huellas, this.clima.haz, this.nb.interior, this.cabina.g, this.nb.colgantes, this.nb.flecos, this.nb.volante, ...(this.sect ?? []).filter(s => s.o && Math.hypot(s.cx - c.position.x, s.cz - c.position.z) > 420).map(s => s.o)].filter(o => o?.visible); fuera.forEach(o => o.visible = false);
     const au = r.shadowMap.autoUpdate, tm = r.toneMapping; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; r.setRenderTarget(this.rtR); r.clear(); r.render(this.esc, R); r.setRenderTarget(null); r.shadowMap.autoUpdate = au; r.toneMapping = tm; fuera.forEach(o => o.visible = true);
     this.u.tReflejo.value = this.rtR.texture; this.u.uReflejo.value = 1;
   }
@@ -547,8 +602,8 @@ export class Motor {
     const h = e.hud, r = this.r, noche = this.noche ?? 0; this.reloj += dt; this.cuadros++; this.u.uT.value = this.reloj; r.info.reset();
     const b = this.bus; b.position.set(h[31], h[35], h[32]); b.rotation.set(h[38] + h[90] * .014, -h[34], h[36], 'YZX'); this.u.uBus.value.set(h[31], h[32], Math.cos(h[34]), Math.sin(h[34]));
     const N = this.nb, od = -h[92] / .5; for (const k of ['rueda_di', 'rueda_dd', 'rueda_ti', 'rueda_td']) if (N[k]) { N[k].rotation.order = 'YXZ'; N[k].rotation.z = od; if (k[7] === 'i' || k[7] === 'd') if (k.startsWith('rueda_d')) N[k].rotation.y = -h[37] * .5; }
-    if (N.volante) { N.volante.userData.q0 ??= N.volante.quaternion.clone(); N.volante.quaternion.copy(N.volante.userData.q0).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), h[37] * 4.2)); }
-    for (const [k, v] of [['aguja_velocidad', Math.min(Math.abs(h[5]) * 3.6 / 100, 1)], ['aguja_bronca', h[3] / 100]]) if (N[k]) { const n = N[k]; n.userData.q0 ??= n.quaternion.clone(); n.quaternion.copy(n.userData.q0).multiply(new Q().setFromAxisAngle(new V3(1, 0, 0), v * (this.barrido ?? 4.2))); }
+    if (N.volante) { N.volante.userData.q0 ??= N.volante.quaternion.clone(); N.volante.quaternion.copy(N.volante.userData.q0).multiply((this.tmpG ??= new Q()).setFromAxisAngle(EJX, h[37] * 4.2)); }
+    for (const [k, v] of [['aguja_velocidad', Math.min(Math.abs(h[5]) * 3.6 / 100, 1)], ['aguja_bronca', h[3] / 100]]) if (N[k]) { const n = N[k]; n.userData.q0 ??= n.quaternion.clone(); n.quaternion.copy(n.userData.q0).multiply((this.tmpG ??= new Q()).setFromAxisAngle(EJX, v * (this.barrido ?? 4.2))); }
     const p = h[90] * h[90] * (3 - 2 * h[90]); for (const [k, s] of [['puerta_da', 1], ['puerta_db', -1], ['puerta_ta', 1], ['puerta_tb', -1]]) if (N[k]) { N[k].userData.y0 ??= N[k].rotation.y; N[k].rotation.y = N[k].userData.y0 + s * p * 1.42 * (this.signoPuerta ?? 1); }
     if (N.colgantes) N.colgantes.rotation.x = h[91] * .5; if (N.flecos) N.flecos.rotation.x = h[91] * .12; if (this.techo) this.techo.visible = vista !== 2; this.somBus[0].userData.si = vista !== 2; this.somBus[1].userData.si = vista === 2;
     const emi = (n, c, v) => this.mb[n]?.forEach(m => { m.emissive.set(c); m.emissiveIntensity = v; }); emi('luz_freno', 0xff1206, h[94] ? 3.2 : noche * .7); emi('faro', 0xfff0d2, noche > .1 || this.u.uMojado.value ? 1.5 + noche * 2.5 : .15); emi('luz_interior', 0xfff2de, Math.max(.05, noche * 1.6)); emi('tablero_luces', 0xffa040, noche > .3 ? 1.4 : .4); emi('pantalla', 0x66ffa0, .8);
@@ -556,19 +611,21 @@ export class Motor {
     this.cabina.cuadro(h, vista, dt, this.manos !== false);
     // Cámara.
     const cam = this.cam; cam.position.set(h[22], h[24], h[23]); cam.up.set(...(vista === 0 ? [h[28], h[30], h[29]] : [0, 1, 0])); cam.lookAt(h[22] + h[25], h[24] + h[27], h[23] + h[26]); cam.fov = e.fov; cam.near = vista === 0 ? .06 : .25; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.escena.cuadro(h, e.mem.f, e.mem.u, e.mem.props, dt); { const [I, n] = this.escena.sumar(e.inst, e.n, h); this.gente.poner?.(I, n, h, dt); } this.chicos(e, h);
-    if (e.lamp && this.semR) { const R = this.semR, c = this.colSem ??= [new T.Color(9, .12, .06), new T.Color(8, 3.6, .1), new T.Color(.1, 8, 1.9)], of = this.colOf ??= new T.Color(.02, .02, .02); this.prender(e.lamp); for (const m of R.niv[0]) { if (m.luz < 0) continue; for (let i = 0; i < R.cerca.length && i < m.max; i++) { const s = e.lamp[R.items[R.cerca[i]].i]; m.setColorAt(i, (m.luz === 0 ? s === 0 : m.luz === 1 ? s === 1 : s === 2) ? c[m.luz] : of); } m.instanceColor.needsUpdate = true; } }
+    this.mira.poner(cam); this.autosEn(e.cars, h, noche, dt); if (e.salto) this.gente.olvidar?.(); this.escena.cuadro(h, e.mem.f, e.mem.u, e.mem.props, dt); { const [I, n] = this.escena.sumar(e.inst, e.n, h); this.gente.poner?.(I, n, h, dt); } this.chicos(e, h);
+    this.cuadras(cam.position.x, cam.position.z, e.salto); this.ciudad?.cuadro(cam.position.x, cam.position.z, e.salto);
     // Un grupo por cuadro: así el trabajo se reparte y no hay un tirón cada tanto.
     if (e.salto || this.repartido !== this.rodales) { for (const R of this.rodales) this.repartir(R, cam.position.x, cam.position.z); this.repartido = this.rodales; } else if (this.rodales.length) this.repartir(this.rodales[this.cuadros % this.rodales.length], cam.position.x, cam.position.z);
-    this.cuadras(cam.position.x, cam.position.z, e.salto); this.ciudad?.cuadro(cam.position.x, cam.position.z, e.salto);
+    this.tamizar('imagen'); this.mostrar('imagen');
+    if (e.lamp && this.semR) { const R = this.semR, c = this.colSem ??= [new T.Color(9, .12, .06), new T.Color(8, 3.6, .1), new T.Color(.1, 8, 1.9)], of = this.colOf ??= new T.Color(.02, .02, .02); this.prender(e.lamp); for (const m of R.niv[0]) { if (m.luz < 0) continue; for (let i = 0; i < R.cerca.length && i < m.max; i++) { const s = e.lamp[R.items[R.cerca[i]].i]; m.setColorAt(i, (m.luz === 0 ? s === 0 : m.luz === 1 ? s === 1 : s === 2) ? c[m.luz] : of); } m.instanceColor.needsUpdate = true; } }
     { const x = cam.position.x + h[25] * 45, z = cam.position.z + h[26] * 45, l = []; if (noche > .1 || this.u.uNoche.value > .1) { for (const q of this.sect ?? []) if (q.luces && Math.hypot(q.cx - x, q.cz - z) < 330) l.push(q.luces); for (const c of this.ciudad?.cerca ?? []) if (c.luces && c.d < 200) l.push(...c.luces); } this.vidrieras.cuadro(x, z, l); }
     // De afuera, lo que queda entre la cámara y el colectivo se vuelve hueco.
-    this.u.uFoco.value.set(h[31], 2.4, h[32], vista === 1 && this.recorta !== false ? 1 : 0);
-    if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); const chico = []; for (const R of this.rodales) for (const l of R.niv) if (l.sombra) for (const m of l) if (m.visible) { m.visible = false; chico.push(m); } const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; for (const m of chico) m.visible = true; }
+    this.u.uFoco.value.set(h[31], 2.4, h[32], vista === 1 && this.recorta !== false ? 1 : 0); this.ahuecar(cam.position, h[31], h[32]);
+    if (vista === 0 && this.meshEsp && this.cuadros % this.q.espejo === 0) { const c = this.camEsp; this.u.uReflejo.value = 0; this.u.tReflejo.value = this.tR; c.position.set(h[140], h[142], h[141]); c.up.set(h[28], h[30], h[29]); c.lookAt(h[140] + h[143], h[142] + h[145], h[141] + h[144]); c.updateMatrixWorld(); this.meshEsp.visible = false; this.esc.updateMatrixWorld(); this.miraE.poner(c); this.tamizar('espejo'); this.mostrar('espejo'); this.contar(true); const tm = r.toneMapping, au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rtEsp); r.clear(); r.render(this.esc, c); r.setRenderTarget(null); r.toneMapping = tm; r.shadowMap.autoUpdate = au; this.meshEsp.visible = true; this.mostrar('imagen'); this.contar(false); }
     this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio: cuestan mucho y casi no cambian.
     this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % 2 === 0; });
-    if (this.q.reflejos && this.u.uMojado.value > .5) { this.reflejar(); } else this.u.uReflejo.value = 0;
+    this.sombrear();
+    if (this.q.reflejos && this.u.uMojado.value > .5) { this.tamizar('reflejo'); this.mostrar('reflejo'); this.reflejar(); this.mostrar('imagen'); } else this.u.uReflejo.value = 0;
     this.comp.render(dt); return cam;
   }
 
@@ -581,22 +638,32 @@ export class Motor {
   }
   autosEn(c, h, noche, dt = 0) {
     const X = this.tmpA ??= { m: new M4(), q: new Q(), p: new V3(), u: new V3(1, 1, 1) }, moja = this.u.uMojado.value, cx = this.cam.position.x, cz = this.cam.position.z, lejos = this.csm.maxFar + 30; this.rotulos.empezar(); for (const t of this.autos) { t.n = 0; for (const k of t) k.n = 0; }
-    for (let i = 0; i < c.n; i++) {
-      const o = i * c.w, st = c.u[o]; if (!st) continue; const t = this.autos[c.u[o + 1] % 8]; if (!t) continue; const x = c.f[o + 2], z = c.f[o + 3], d = Math.hypot(x - cx, z - cz), k = t.find(k => k.lod === (t.hayL && d > 60 ? 1 : 0)) ?? t[0]; 
+    // Los autos de un choque, que no manejan: quedan cruzados y con las balizas prendidas.
+    for (const [x, z, a, kind, color, roll] of this.escena?.autos ?? []) { if (Math.hypot(x - cx, z - cz) > 160) continue; const t = this.autos[kind], k = t.find(k => !k.lod) ?? t[0]; if (k.n >= 150) continue; X.m.compose(X.p.set(x, roll ? .25 : 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(roll ?? 0, -a, 0, 'YXZ')), X.u); X.m.toArray(k.matriz.array, k.n * 16); if (t.sombra && t.n < 150) X.m.toArray(t.ms, t.n++ * 16); const b = Math.floor(this.reloj * 2.4) % 2 ? 4 : .05; k.luz.array.fill(b, k.n * 2, k.n * 2 + 2); (this.tmpK ??= new T.Color()).setHex(color).toArray(k.pin.array, k.n * 3); k.giro.array.fill(0, k.n * 2, k.n * 2 + 2); k.n++; }
+    // Primero los que están a la vista, en la imagen o reflejados; los demás van atrás y solo los usa el espejo.
+    const ord = this.ord ??= [], W = this.mira, moj = this.q.reflejos && moja > .5; ord.length = 0; let nv = 0; for (const ve of [true, false]) { for (let i = 0; i < c.n; i++) { const o = i * c.w; if (!c.u[o]) continue; const x = c.f[o + 2], z = c.f[o + 3], g = c.u[o + 1] === 7 ? 6.5 : 3.2; if ((W.ve(x, 1.2, z, g) || (moj && W.ve(x, -1.2, z, g))) === ve) ord.push(i); } if (ve) nv = ord.length; }
+    for (let w = 0; w <= ord.length; w++) {
+      if (w === nv) for (const t of this.autos) for (const k of t) k.nv = k.n; if (w === ord.length) break;
+      const i = ord[w], o = i * c.w, st = c.u[o]; const t = this.autos[c.u[o + 1] % 8]; if (!t) continue; const x = c.f[o + 2], z = c.f[o + 3], d = Math.hypot(x - cx, z - cz), k = t.find(k => k.lod === (t.hayL && (d > 60 || w >= nv) ? 1 : 0)) ?? t[0]; if (k.n >= 150) continue;
       // La carrocería cabecea al frenar y se recuesta al doblar; las motos se meten en la curva.
       const Y = (this.cuerpo ??= Array.from({ length: 150 }, () => ({ v: 0, p: 0, r: 0 })))[i], v = c.f[o + 8], moto = c.u[o + 1] === 6, g = Math.min(1, dt * 7); if (dt > 0) { const ac = st === 1 ? Math.max(-9, Math.min(9, (v - Y.v) / dt)) : 0; Y.v = v; Y.p += (Math.max(-.030, Math.min(.018, ac * .0045)) - Y.p) * g * .6; Y.r += ((st === 1 ? c.f[o + 31] * Math.min(v, 9) * (moto ? .075 : -.0065) : 0) - Y.r) * g; }
-      X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (c.u[o + 1] === 7 && d < 130) this.rotulos.sumar(X.m, c.u[o + 11]); if (t.sombra && d < lejos) X.m.toArray(t.ms.array, t.n++ * 16);
+      X.m.compose(X.p.set(x, 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(Y.r, -c.f[o + 4], Y.p, 'YXZ')), X.u); if (k.gira) { k.giro.array[k.n * 2] = c.f[o + 13] % 1000; k.giro.array[k.n * 2 + 1] = c.f[o + 31] * .9; } X.m.toArray(k.matriz.array, k.n * 16); if (c.u[o + 1] === 7 && d < 130) this.rotulos.sumar(X.m, c.u[o + 11]); if (t.sombra && d < lejos) X.m.toArray(t.ms, t.n++ * 16);
       const est = st === 3, ch = st === 2 && Math.floor(this.reloj * 2.4) % 2, fr = c.f[o + 12] > .5, v1 = est ? .02 : fr || ch ? 3.2 : noche * .8 + .02, v2 = this.saluda?.i === i && this.reloj < this.saluda.t ? (Math.floor(this.reloj * 7) % 2 ? 9 : .1) : est ? .02 : noche > .1 || moja ? 2 + noche * 3 : .12, col = this.tmpK ??= new T.Color();
-      for (const q of k.m) { if (q.luz) q.m.instanceColor.array.fill(q.luz === 1 ? v1 : v2, k.n * 3, k.n * 3 + 3); else if (q.pint) col.setHex(c.u[o + 11]).toArray(q.m.instanceColor.array, k.n * 3); } k.n++;
+      k.luz.array[k.n * 2] = v1; k.luz.array[k.n * 2 + 1] = v2; col.setHex(c.u[o + 11]).toArray(k.pin.array, k.n * 3); k.n++;
     }
     this.rotulos.cerrar(noche);
-    // Los autos de un choque, que no manejan: quedan cruzados y con las balizas prendidas.
-    for (const [x, z, a, kind, color, roll] of this.escena?.autos ?? []) { if (Math.hypot(x - cx, z - cz) > 160) continue; const t = this.autos[kind], k = t.find(k => !k.lod) ?? t[0]; if (k.n >= 150) continue; X.m.compose(X.p.set(x, roll ? .25 : 0, z), X.q.setFromEuler((X.e ??= new T.Euler()).set(roll ?? 0, -a, 0, 'YXZ')), X.u); X.m.toArray(k.matriz.array, k.n * 16); if (t.sombra && t.n < 150) X.m.toArray(t.ms.array, t.n++ * 16); const b = Math.floor(this.reloj * 2.4) % 2 ? 4 : .05; for (const q of k.m) { if (q.luz) q.m.instanceColor.array.fill(b, k.n * 3, k.n * 3 + 3); else if (q.pint) (this.tmpK ??= new T.Color()).setHex(color).toArray(q.m.instanceColor.array, k.n * 3); } if (k.gira) k.giro.array.fill(0, k.n * 2, k.n * 2 + 2); k.n++; }
-    for (const t of this.autos) { for (const k of t) { subir(k.matriz, k.n); if (k.gira) subir(k.giro, k.n); for (const q of k.m) { q.m.count = k.n; q.m.visible = k.n > 0; if (q.m.instanceColor) subir(q.m.instanceColor, k.n); } } if (t.sombra) { t.sombra.count = t.n; subir(t.ms, t.n); } }
+    for (const t of this.autos) { for (const k of t) for (const a of [k.matriz, k.pin, k.luz, ...(k.gira ? [k.giro] : [])]) subir(a, k.n); } this.contar(false);
+  }
+  /** Cuántos autos y personas dibuja la pasada que viene: todos para el espejo, los que están a la vista para el resto. */
+  contar(todos) { for (const t of this.autos) for (const k of t) { const n = todos ? k.n : k.nv; for (const m of k.m) { m.count = n; m.visible = n > 0; } } this.gente?.contar?.(todos);
   }
 
   chicos(e, h) {
-    const m = new M4(), q = new Q(), P = new V3(), S = new V3(), c = new T.Color(); let n = 0; const p = e.parts; for (let i = 0; i < p.n; i++) { const o = i * p.w, t = p.f[o]; if (t <= 0) continue; const k = t / p.f[o + 1], r0 = p.f[o + 8], r = r0 < .2 ? r0 * k : r0 * (1.6 - k) * Math.min(k * 3, 1); P.set(p.f[o + 2], p.f[o + 4], p.f[o + 3]); if (P.distanceTo(this.cam.position) < r * 3 + 1.2) continue; m.compose(P, this.cam.quaternion, S.setScalar(r)); this.partG.setMatrixAt(n, m); c.setHex(p.u[o + 9]); if (r0 < .2) c.multiplyScalar(4); this.partG.setColorAt(n++, c); } this.partG.count = n; this.partG.instanceMatrix.needsUpdate = true; this.partG.instanceColor.needsUpdate = true;
+    const { m, q, P, S, c } = this.tmpH ??= { m: new M4(), q: new Q(), P: new V3(), S: new V3(), c: new T.Color() }; let n = 0; const p = e.parts;
+    for (let i = 0; i < p.n; i++) {
+      const o = i * p.w, t = p.f[o]; if (t <= 0) continue; const k = t / p.f[o + 1], r0 = p.f[o + 8], chispa = r0 < .2, r = chispa ? r0 * 1.6 * k : r0 * (3.1 - 1.9 * k); P.set(p.f[o + 2], p.f[o + 4] + (chispa ? 0 : (1 - k) * .35), p.f[o + 3]);
+      m.compose(P, this.cam.quaternion, S.setScalar(r)); this.partG.setMatrixAt(n, m); c.setHex(p.u[o + 9]).toArray(this.partC.array, n * 3); this.partV.setXYZW(n++, chispa ? 1 : Math.min(1, (1 - k) * 7) * k * .62, chispa ? 1 : 0, i * 2.4 + (1 - k) * .8, i * 7.3);
+    } this.partG.count = n; this.partG.visible = n > 0; if (n) { subir(this.partG.instanceMatrix, n); subir(this.partC, n); subir(this.partV, n); }
     n = 0; for (let k = 0; k < 12; k++) { const o = 150 + k * 4; if (!h[o + 3]) continue; const s = 1 + .12 * Math.sin(this.reloj * 6 - k * .8); m.compose(P.set(h[o], .035, h[o + 1]), q.setFromAxisAngle(ARR, -h[o + 2]), S.set(s, 1, s)); this.flechas.setMatrixAt(n++, m); } this.flechas.count = n; this.flechas.instanceMatrix.needsUpdate = true;
     const s = e.parada; this.zona.visible = this.pin.visible = !!s; if (s) { this.zona.position.set(s.x, .03, s.y); this.zona.rotation.y = -s.a; this.zona.material.color.set(h[33] ? this.guia?.listo ?? 0x3fe07a : 0xffc41f); this.pin.position.set(s.x - Math.sin(s.a) * .6, 4.6 + Math.sin(this.reloj * 3) * .2, s.y + Math.cos(s.a) * .6); this.pin.rotation.y = this.reloj * 2; this.pin.material.color.copy(this.zona.material.color); }
   }

@@ -5,7 +5,7 @@ import * as T from './three.js';
 /** Mallas de un modelo con su posición respecto de la raíz. */
 export function piezas(raiz, base, extra) { raiz.updateMatrixWorld(true); const inv = new T.Matrix4().copy(base ?? raiz.matrixWorld).invert(), l = []; raiz.traverse(o => { if (o.isMesh) l.push({ g: o.geometry, mt: o.material, m: inv.clone().multiply(o.matrixWorld), nombre: o.name, ...extra }); }); return l; }
 
-function unir(l, conColor) {
+export function unir(l, conColor) {
   let nv = 0, ni = 0; for (const p of l) { nv += p.g.attributes.position.count; ni += p.g.index?.count ?? p.g.attributes.position.count; }
   const P = new Float32Array(nv * 3), N = conColor && new Float32Array(nv * 3), U = conColor && new Float32Array(nv * 2), C = conColor && new Float32Array(nv * 3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v = new T.Vector3(), nm = new T.Matrix3(); let a = 0, b = 0;
   for (const p of l) {

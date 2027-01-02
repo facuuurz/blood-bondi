@@ -26,7 +26,7 @@ export function armarGente(mot, T) {
       const at = ['anim', 'anim2'].map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5);
       const toca = (s, normal) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <begin_vertex>', 'vec3 transformed=posAhora();'); if (normal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=norAhora();'); };
       const mt = new T.MeshStandardMaterial({ map: mot.gtex[pi], roughness: .85, alphaTest: .5, side: T.DoubleSide }); mot.vestir(mt, { extra: s => toca(s, true), claves: 'gente' });
-      const im = new T.InstancedMesh(g, mt, MAX); im.frustumCulled = false; im.castShadow = l === 0 || mot.q.gtao; im.receiveShadow = true; const dm = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dm.onBeforeCompile = s => toca(s, false); dm.customProgramCacheKey = () => 'genteprof'; im.customDepthMaterial = dm; mot.esc.add(im); return { im, a: at[0], b: at[1], n: 0 };
+      const im = new T.InstancedMesh(g, mt, MAX); im.frustumCulled = false; im.castShadow = l === 0 || mot.q.gtao; im.receiveShadow = true; const dm = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dm.onBeforeCompile = s => toca(s, false); dm.customProgramCacheKey = () => 'genteprof'; im.customDepthMaterial = dm; im.onBeforeShadow = (r, o, c, cs) => { const k = mot.csm.lights.findIndex(z => z.shadow.camera === cs); im.count = k <= l ? caja.n : 0; }; im.onAfterShadow = () => { im.count = caja.nv; }; mot.esc.add(im); const caja = { im, a: at[0], b: at[1], n: 0, c: 0, nv: 0, cola: new Float32Array(MAX * 24) }; return caja;
     }));
   });
   const clips = j.clips, M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), e = new T.Vector3();
@@ -35,7 +35,7 @@ export function armarGente(mot, T) {
   /** Camino por adentro del colectivo, en metros desde el centro: adelante y al costado. */
   const camino = (s, f, l, sentado) => { const p = [[s.f, s.l]]; if (s.l > 1.3 && l < 1.3) p.push([4.45, .85]); if (sentado) { p.push([Math.min(p.at(-1)[0], 4), .05], [f, .05]); } p.push([f, l]); let L = 0; const t = [0]; for (let i = 1; i < p.length; i++) t.push(L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, t, L, d: 0 }; };
   return { estado: E, olvidar() { for (const s of E) s.c = -9; }, poner(inst, n, h, dt) {
-    for (const t of tipos) for (const l of t) l.n = 0; const c = mot.cam.position, ca = Math.cos(h[34]), sa = Math.sin(h[34]), anda = dt > 0; if (anda) cuadro++;
+    for (const t of tipos) for (const l of t) l.n = l.c = 0; const c = mot.cam.position, ca = Math.cos(h[34]), sa = Math.sin(h[34]), anda = dt > 0; if (anda) cuadro++;
     for (let i = 0; i < n; i++) {
       const o = i * 10, id = inst[o + 6] / 16 | 0, quien = inst[o + 6] % 16, s = E[id] ?? E[959], dx = inst[o] - h[31], dy = inst[o + 1] - h[32], F = dx * ca + dy * sa, L = -dx * sa + dy * ca, Y = inst[o + 2], ad = Y > .6 && Math.abs(F) < 6 && Math.abs(L) < 1.5; let clip = inst[o + 4] | 0, fase = Math.max(0, inst[o + 5]) * 20, x = inst[o], z = inst[o + 1], y = Y, rot = inst[o + 3];
       const nuevo = s.c < cuadro - 1 || s.quien !== quien; if (nuevo) Object.assign(s, { rot: ad ? rot - h[34] : rot, clip, peso: 0, tr: null, quien });
@@ -52,11 +52,14 @@ export function armarGente(mot, T) {
       if (clip !== s.clip || nuevo) s.dura = 0; else if (anda) s.dura += dt; if (clips[clip]?.ciclo === false) fase = s.dura * 20;
       // De una pose a la otra en un cuarto de segundo.
       if (clip !== s.clip) { if (s.peso < .5) { s.clipA = s.clip; s.faseA = s.fase; } s.clip = clip; s.peso = 1; } if (anda) { s.peso = Math.max(0, s.peso - dt / .28); s.faseA += dt * 20; } s.fase = fase; s.ad = s.tr ? s.l < 1.3 : ad; s.x = x; s.z = z; s.y = y; if (anda) s.c = cuadro; else if (nuevo) s.c = cuadro;
-      const t = tipos[quien % tipos.length], d = Math.hypot(x - c.x, z - c.z), l = t[d > 26 ? 1 : 0]; if (l.n >= MAX) continue; const cl = clips[clip] ?? clips[1], cA = clips[s.clipA] ?? clips[1], lx = inst[o + 8], ly = inst[o + 9]; q.setFromAxisAngle(UP, -rot);
+      const t = tipos[quien % tipos.length], d = Math.hypot(x - c.x, z - c.z), l = t[d > 26 ? 1 : 0]; if (l.n + l.c >= MAX) continue; const cl = clips[clip] ?? clips[1], cA = clips[s.clipA] ?? clips[1], lx = inst[o + 8], ly = inst[o + 9]; q.setFromAxisAngle(UP, -rot);
       // Se inclina hacia adelante o al costado del colectivo cuando frena o dobla.
       if (lx || ly) { const wx = ca * lx - sa * ly, wz = sa * lx + ca * ly, a = Math.hypot(wx, wz); if (a > .001) q.premultiply(q2.setFromAxisAngle(e.set(wz / a, 0, -wx / a), Math.min(a, .45))); }
-      M.compose(P.set(x, y, z), q, S.setScalar(inst[o + 7])); l.im.setMatrixAt(l.n, M); l.a.setXYZW(l.n, cl.inicio, cl.ciclo === false ? -cl.cuadros : cl.cuadros, fase, 0); l.b.setXYZW(l.n, cA.inicio, cA.ciclo === false ? -cA.cuadros : cA.cuadros, s.faseA, suave(s.peso)); l.n++;
+      M.compose(P.set(x, y, z), q, S.setScalar(inst[o + 7])); 
+      // Los que no están a la vista se guardan para el final de la lista: los usan solo el espejo y las sombras.
+      const ve = mot.mira.ve(x, y + .9, z, 1.3) || mot.mira.ve(x, -y - .9, z, 1.3); if (!ve) { const k = l.c++ * 24, C = l.cola; M.toArray(C, k); C[k + 16] = cl.inicio; C[k + 17] = cl.ciclo === false ? -cl.cuadros : cl.cuadros; C[k + 18] = fase; C[k + 20] = cA.inicio; C[k + 21] = cA.ciclo === false ? -cA.cuadros : cA.cuadros; C[k + 22] = s.faseA; C[k + 23] = suave(s.peso); continue; }
+      l.im.setMatrixAt(l.n, M); l.a.setXYZW(l.n, cl.inicio, cl.ciclo === false ? -cl.cuadros : cl.cuadros, fase, 0); l.b.setXYZW(l.n, cA.inicio, cA.ciclo === false ? -cA.cuadros : cA.cuadros, s.faseA, suave(s.peso)); l.n++;
     }
-    for (const t of tipos) for (const l of t) { l.im.count = l.n; l.im.visible = l.n > 0; subir(l.im.instanceMatrix, l.n); subir(l.a, l.n); subir(l.b, l.n); }
-  } };
+    for (const t of tipos) for (const l of t) { l.nv = l.n; for (let k = 0; k < l.c; k++, l.n++) { const C = l.cola, o = k * 24; l.im.instanceMatrix.array.set(C.subarray(o, o + 16), l.n * 16); l.a.array.set(C.subarray(o + 16, o + 20), l.n * 4); l.b.array.set(C.subarray(o + 20, o + 24), l.n * 4); } subir(l.im.instanceMatrix, l.n); subir(l.a, l.n); subir(l.b, l.n); } this.contar(false);
+  }, contar(todos) { for (const t of tipos) for (const l of t) { l.im.count = todos ? l.n : l.nv; l.im.visible = l.n > 0; } } };
 }
