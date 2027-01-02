@@ -9,6 +9,7 @@ import { Carteles, TramBondi } from './flota.js';
 import { laminas } from './locales.js';
 import { Vidrieras } from './vidrieras.js';
 import { Manchas } from './manchas.js';
+import { Entorno } from './entorno.js';
 import { piezas, fusionar, cuerpoDeSombra, Sombras, subir, unir } from './fusion.js';
 import { Mira, Lista, Sombrario, esfera, CLASE, unSoloCuerpo } from './vistas.js';
 
@@ -18,14 +19,14 @@ const esCel = matchMedia('(pointer:coarse)').matches;
 export const CALIDADES = {
   baja:  { px: 1,    sombra: 1024, casc: 2, lejos: 110, msaa: 0, gtao: false, bloom: false, tex: 512,  ver: 380, espejo: 3, reflejos: 0 },
   media: { px: 1.25, sombra: 2048, casc: 3, lejos: 190, msaa: 4, gtao: false, bloom: true,  tex: 1024, ver: 700, espejo: 2, reflejos: 0 },
-  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1, reflejos: 2, rebote: 1 },
-  ultra: { px: 2,    sombra: 4096, casc: 3, lejos: 320, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1600, espejo: 1, reflejos: 1.5, rebote: 1 },
+  alta:  { px: 1.75, sombra: 2048, casc: 3, lejos: 260, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1100, espejo: 1, reflejos: 2, rebote: 1, cubo: 128 },
+  ultra: { px: 2,    sombra: 4096, casc: 3, lejos: 320, msaa: 4, gtao: true,  bloom: true,  tex: 1024, ver: 1600, espejo: 1, reflejos: 1.5, rebote: 1, cubo: 192 },
 };
 // Luz de cada hora: dirección del sol o la luna, color, cielo, niebla y revelado.
 const HORAS = {
-  dia:   { noche: 0,   dir: [-.56, .74, -.37], sol: [1, .875, .68],  fuerza: 8.4, amb: .43, frio: [.80, .94, 1.22], rebote: [.46, .36, .25], niebla: [.60, .69, .80], nsol: [1, .86, .68],   lejos: 1050, cielo: 1.9, hz: .12, hzc: 0xc9d3dc, tarde: 0, exp: .84,  g: [1.045, 1, .945], s: 1.04, brillo: [.08, 1.8],  cartel: .08, gota: [.72, .76, .80] },
-  tarde: { noche: .38, dir: [-.80, .30, -.50], sol: [1, .43, .13],  fuerza: 10.5, amb: .40, frio: [.74, .86, 1.30], rebote: [.95, .42, .15], niebla: [.50, .41, .42], nsol: [1.9, .86, .34], lejos: 760,  cielo: 1.5, hz: .0,  hzc: 0xc08060, tarde: 1, exp: .98, g: [1.05, .99, .95], s: 1.10, brillo: [.16, 1.4],  cartel: .45, gota: [.62, .55, .52] },
-  noche: { noche: 1,   dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .26, amb: .36, frio: [1, 1, 1], rebote: [.030, .024, .022], niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.18, g: [1, .98, 1.02],   s: 1.02, brillo: [.26, 1.15], cartel: 1.0, gota: [.34, .32, .33] },
+  dia:   { noche: 0,   calle: [.62, .56, .48], dir: [-.56, .74, -.37], sol: [1, .875, .68],  fuerza: 8.4, amb: .43, frio: [.80, .94, 1.22], rebote: [.46, .36, .25], niebla: [.60, .69, .80], nsol: [1, .86, .68],   lejos: 1050, cielo: 1.9, hz: .12, hzc: 0xc9d3dc, tarde: 0, exp: .84,  g: [1.045, 1, .945], s: 1.04, brillo: [.08, 1.8],  cartel: .08, gota: [.72, .76, .80] },
+  tarde: { noche: .38, calle: [.62, .40, .26], dir: [-.80, .30, -.50], sol: [1, .43, .13],  fuerza: 10.5, amb: .40, frio: [.74, .86, 1.30], rebote: [.95, .42, .15], niebla: [.50, .41, .42], nsol: [1.9, .86, .34], lejos: 760,  cielo: 1.5, hz: .0,  hzc: 0xc08060, tarde: 1, exp: .98, g: [1.05, .99, .95], s: 1.10, brillo: [.16, 1.4],  cartel: .45, gota: [.62, .55, .52] },
+  noche: { noche: 1,   calle: [.050, .036, .027], dir: [-.40, .80, -.45],  sol: [.55, .66, 1],  fuerza: .26, amb: .36, frio: [1, 1, 1], rebote: [.030, .024, .022], niebla: [.030, .028, .042], nsol: [0, 0, 0],   lejos: 620,  cielo: .8,  hz: .85, hzc: 0x2a2018, tarde: 0, exp: 1.18, g: [1, .98, 1.02],   s: 1.02, brillo: [.26, 1.15], cartel: 1.0, gota: [.34, .32, .33] },
 };
 // Qué le hace el clima a esa luz.
 const CLIMAS = {
@@ -74,6 +75,10 @@ vec3 colorFarol(vec2 p){ return mix(uFarol*vec3(1.05,.86,.58),uFarol.r*vec3(.50,
 uniform vec4 uSem[4];
 vec3 semaforo(vec3 n){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec4 s=uSem[i]; if(s.w<=0.) continue; vec3 d=vec3(s.x,4.6,s.y)-vWP; float l=dot(d,d); c+=(s.z<.5?vec3(1.,.05,.02):s.z<1.5?vec3(1.,.5,.05):vec3(.04,1.,.38))*s.w*(.25+.75*max(dot(n,d)/sqrt(l),0.))/(5.+l); } return c; }
 float farol(vec3 n){ vec4 L=luzEn(vWP.xz+n.xz*1.2); return pow(L.b,1.7)*.72*mix(exp(-max(vWP.y-5.,0.)*.42),exp(-max(vWP.y-5.,0.)*.085),.34)*(.35+.65*clamp(n.y*.6+.55,0.,1.)); }
+uniform samplerCube uCubo; uniform vec4 uCuboP; uniform vec3 uCalle;
+// Calle inventada para lo que refleja de lejos: piso, edificios hasta donde tapan el cielo, con sus ventanas, y arriba lo que trae el cielo.
+vec3 calleEn(vec3 R,vec3 cielo,float lod){ float al=mix(.95,.10,luzEn(vWP.xz+R.xz*5.).r), b=.05+lod*.05, d=smoothstep(al+b,al-b,R.y); if(d<=0.) return cielo; vec2 a=vec2(atan(R.z,R.x)*9.,R.y/(length(R.xz)+.15)*11.), i=floor(a), f=abs(fract(a)-.5); float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5), ve=step(f.x,.28)*step(f.y,.32)*(1.-lod*.18);
+  vec3 c=uCalle*(.75+.5*fract(h*7.3))*mix(1.,.35,ve*(1.-uNoche)); c+=ve*step(.55,h)*uNoche*vec3(.95,.62,.34)*(.25+h*.5); c=mix(c,uCalle*.55,smoothstep(.02,-.06,R.y)); return mix(cielo,c,d); }
 vec2 hash2(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 `;
 
@@ -87,7 +92,7 @@ export class Motor {
     this.mapa = new T.Group(); this.esc.add(this.mapa); this.sombras = new Sombras(r);
     // Lo fijo se ubica una sola vez; lo que se mueve, una vez por cuadro aunque la escena se dibuje varias.
     this.esc.matrixWorldAutoUpdate = false; this.mapa.updateMatrixWorld = () => { };
-    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uLuz3: { value: null }, uLuz3R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uRebote: { value: new T.Color() }, uFrio: { value: new V3(1, 1, 1) }, uSolC: { value: new T.Color() }, uFoco: { value: new T.Vector4() }, uSem: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
+    this.u = { uLuz: { value: null }, uLuzR: { value: new T.Vector4(0, 0, 1, 1) }, uNoche: { value: 0 }, uLuz2: { value: null }, uLuz2R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uLuz3: { value: null }, uLuz3R: { value: new T.Vector4(-1e6, -1e6, 1, 1) }, uRebote: { value: new T.Color() }, uFrio: { value: new V3(1, 1, 1) }, uSolC: { value: new T.Color() }, uFoco: { value: new T.Vector4() }, uCubo: { value: null }, uCuboP: { value: new T.Vector4() }, uCalle: { value: new T.Color() }, uSem: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, uFarol: { value: new T.Color(1.9, 1.25, .68) }, uBus: { value: new T.Vector4() }, uT: { value: 0 }, uSol: { value: new V3(0, 1, 0) }, uNiebla: { value: new T.Color() }, uNieblaSol: { value: new T.Color() }, uNieblaD: { value: new T.Vector2(1050, 1) }, uMojado: { value: 0 }, uLluvia: { value: 0 }, uReflejo: { value: 0 }, tReflejo: { value: null }, uMatR: { value: new M4() }, uLib: { value: 0 }, uLibA: { value: new T.Color() }, uLibB: { value: new T.Color() } };
     this.camR = new T.PerspectiveCamera(); this.pisos = []; this.final = { nitidez: .35, brillo: 1, grano: .5 };
     this.vestidos = []; this.rodales = []; this.mira = new Mira(); this.miraE = new Mira(); this.gl = new T.GLTFLoader(); this.gl.setMeshoptDecoder(T.MeshoptDecoder);
     this.rtEsp = new T.WebGLRenderTarget(1024, 232, { type: T.HalfFloatType, samples: 2 }); this.rtEsp.texture.wrapS = T.RepeatWrapping; this.rtEsp.texture.repeat.x = -1; this.rtEsp.texture.offset.x = 1; this.rtEsp.texture.wrapT = T.RepeatWrapping; this.rtEsp.texture.repeat.y = -1; this.rtEsp.texture.offset.y = 1;
@@ -121,6 +126,15 @@ export class Motor {
             if(fw>5.7&&uDentro<.5) reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(3.4,3.1,2.6)*uNoche*smoothstep(.55,.04,sd/(fw-3.2))*exp(-(fw-6.)/20.)*smoothstep(3.5,.3,vWP.y)*(.3+.7*clamp(dot(nW,normalize(vec3(-uBus.z,.35,-uBus.w))),0.,1.)); } }`)
         .replace('#include <fog_fragment>', `{ vec3 d_=vWP-cameraPosition; float l_=length(d_); float f_=1.-exp(-pow(l_/uNieblaD.x,1.45)); float s_=pow(max(dot(d_/l_,uSol),0.),5.);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uNiebla,uNieblaSol,s_*uNieblaD.y),f_); }`);
+      // Reflejos de la calle en lo que brilla.
+      if (!/^(suelo|agua|gente|hoja)/.test(claves)) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+        if(uDentro<.5&&material.roughness<.62){ vec3 R_=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix); float lod_=material.roughness*6.; radiance=calleEn(R_,radiance,lod_);
+          ${this.q.cubo && /^(bus|auto|rotulo)/.test(claves) ? 'float cu_=uCuboP.w*smoothstep(24.,10.,distance(vWP,uCuboP.xyz)); if(cu_>0.) radiance=mix(radiance,textureLod(uCubo,R_,lod_*.85).rgb,cu_);' : ''} }
+        ${/^(buslib|buspin|auto1)/.test(claves) ? `if(uDentro<.5${claves[0] === 'a' ? '&&vPieza.x>.5&&vPieza.x<2.5' : ''}){ // Barniz: una capa pulida arriba de la pintura.
+          vec3 R_=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix); vec3 b_=calleEn(R_,radiance,.6); ${this.q.cubo ? 'float cu_=uCuboP.w*smoothstep(24.,10.,distance(vWP,uCuboP.xyz)); if(cu_>0.) b_=mix(b_,textureLod(uCubo,R_,1.1).rgb,cu_);' : ''}
+          float f_=.045+.955*pow(1.-max(dot(geometryViewDir,geometryNormal),0.),5.); reflectedLight.indirectSpecular+=min(b_,vec3(6.))*f_*.85; }` : ''}
+        #endif`);
       extra?.(s);
       // De afuera, lo que queda entre la cámara y el colectivo se va deshaciendo de a poco, con borde ancho para que no salte.
       if (/^(gl|hoja|nombres|letrero|cartel|pieza|parada|frente|hito|rotulo|ciudadh|auto.*)$/.test(claves)) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -138,7 +152,7 @@ export class Motor {
     const dir = new V3(...H.dir).normalize(); u.uSol.value.copy(dir);
     u.uNiebla.value.setRGB(...H.niebla.map((v, i) => mez(v, nube[i], g))); u.uNieblaSol.value.setRGB(...H.nsol); u.uNieblaD.value.set(H.lejos * K.lejos, noche > .9 ? 0 : 1 - g);
     { const r = H.rebote, k = mez(1, .25, g); u.uRebote.value.setRGB(r[0] * k, r[1] * k, r[2] * k); u.uFrio.value.fromArray(H.frio).lerp(new V3(1, 1, 1), g * .8); u.uSolC.value.setRGB(...H.sol).multiplyScalar(H.fuerza * K.sol); }
-    this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
+    u.uCalle.value.setRGB(...H.calle).multiplyScalar(mez(1, .55, g)); this.csm.lightDirection.copy(dir).negate(); this.csm.lights.forEach(l => { l.color.setRGB(...H.sol.map(v => mez(v, .9, g * .6))); l.intensity = H.fuerza * K.sol; });
     this.esc.environment = noche > .9 ? this.envN : this.envD; this.esc.environmentIntensity = H.amb * K.amb;
     const cv = noche > .9 ? this.cieloVisN : this.cieloVis;
     if (cv) {
@@ -217,7 +231,7 @@ export class Motor {
     pone(() => tex('cielo_dia.webp', true).then(t => { this.cieloVis = t; }).catch(() => { }));
     pone(() => tex('cielo_noche.webp', true).then(t => { this.cieloVisN = t; }).catch(() => { }));
     if (q.deAUno) for (const f of lista) await f(); else await Promise.all(lista.map(f => f())); pm.dispose();
-    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.manchas = new Manchas(this); this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
+    this.materiales(); this.armarBus(); this.cabina = new Cabina(this); this.armarAutos(); this.rotulos = new Carteles(this); this.vidrieras = new Vidrieras(this); this.manchas = new Manchas(this); this.entorno = this.q.cubo ? new Entorno(this, this.q.cubo) : null; this.TramBondi = TramBondi; this.armarGente(); this.armarChicos(); this.clima = new Clima(this); this.escena = new Escena(this);
     this.u.tReflejo.value = this.tR;
   }
 
@@ -282,7 +296,7 @@ export class Motor {
           ${tipo === 'pintura' ? 'diffuseColor.rgb*=mix(1.,.8,uMojado);' : 'diffuseColor.rgb*=c;'} nTS=vec3((n.xy*2.-1.)*${opc.rel ?? '1.'},1.); if(uLluvia>0.&&charco>.05){ float l=length(vWP-cameraPosition); if(l<24.) nTS.xy+=ondas(p)*charco*uLluvia*.13*pow(1.-l/24.,1.5); } }
           ${tipo === 'pintura' ? '{vec2 p=vec2(vWP.x,-vWP.z); diffuseColor.rgb*=.85+.3*texture2D(tR,p/5.).r;}' : ''}`)
           .replace('#include <opaque_fragment>', opc.canto || tipo === 'pasto' ? '#include <opaque_fragment>' : `
-          if(uReflejo>0.&&uMojado>.5){ vec4 pr=uMatR*vec4(vWP,1.); vec2 q=pr.xy/pr.w+nTS.xy*vec2(.035,.06); vec3 v_=normalize(cameraPosition-vWP); float ab=(1.-charco)*.030; vec3 rf=vec3(0.); for(int i=0;i<5;i++) rf+=min(texture2D(tReflejo,q+vec2((hash2(gl_FragCoord.xy+float(i)*7.).x-.5)*ab*.35,float(i-2)*ab)).rgb,vec3(7.)); rf*=.2;
+          if(uReflejo>0.&&uMojado>.5){ vec4 pr=uMatR*vec4(vWP,1.); vec2 q=pr.xy/pr.w+nTS.xy*vec2(.035,.06); vec3 v_=normalize(cameraPosition-vWP); float ab=mix(.052,.006,charco), pe_=0.; vec3 rf=vec3(0.); for(int i=0;i<7;i++){ float t_=float(i-3)/3., g_=exp(-t_*t_*1.6); rf+=min(texture2D(tReflejo,q+vec2((hash2(gl_FragCoord.xy+float(i)*7.).x-.5)*ab*.14,t_*ab*1.9)).rgb,vec3(9.))*g_; pe_+=g_; } rf/=pe_;
             float fr=.04+.96*pow(1.-max(v_.y,0.),4.); outgoingLight=mix(outgoingLight,rf,clamp(fr*mix(.42,1.25,charco)*(1.+.7*uNoche),0.,.88)*uReflejo); }
           #include <opaque_fragment>`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.05,1.);')
@@ -319,7 +333,7 @@ export class Motor {
             // Hollín que baja desde arriba y humedad al pie.
             float chor=texture2D(tR,vec2(q.x/3.1,vWP.y/46.)).b; if(vCap>${this.fach.findIndex(f => f.tipo === 'medianera')}.-.5&&uMed[int(vCap+.5)]>.5){ vec4 r4=texture2D(tR,q/61.+.2); fA.rgb*=mix(vec3(.62,.60,.57),vec3(.90,.84,.74),r4.r*.7+r1.b*.3)*(.80+.34*texture2D(tR,vec2(q.x/1.3,vWP.y/21.)).g); } fA.rgb*=1.-.09*smoothstep(.55,.9,chor)*(1.-vid); fA.rgb*=mix(.88,1.,smoothstep(0.,1.6,vWP.y+r2.r)); }
           else { float c=vCap>62.5?${mem}.:vCap<61.5?${idx('asfalto_a')}.:${rev}.; fA=texture(tS,vec3(vF*4./uMet[int(c)],c)); fN=texture(tSn,vec3(vF*4./uMet[int(c)],c)); fA.rgb=mix(vec3(dot(fA.rgb,vec3(.33))),fA.rgb,.5)*vTin*vTin*(.95+.12*r1.r)*(c>${mem}.-.5&&c<${mem}.+.5?1.:1.35); }
-          diffuseColor.rgb*=fA.rgb; nTS=vec3(fN.xy*2.-1.,1.); rug=mix(fN.b,.06,vid); }`)
+          diffuseColor.rgb*=fA.rgb; nTS=vec3(fN.xy*2.-1.,1.); rug=mix(fN.b,.05+.16*smoothstep(.45,.85,texture2D(tR,q/1.7).g),vid); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.04,1.);')
         .replace('#include <normal_fragment_maps>', `{ vec3 nw=inverseTransformDirection(normal,viewMatrix); if(abs(nw.y)<.7){ vec3 t=normalize(cross(vec3(0.,1.,0.),nw)); nw=normalize(t*nTS.x+vec3(0.,1.,0.)*nTS.y+nw*1.05); } normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=fE*2.6;')
@@ -371,7 +385,7 @@ export class Motor {
     g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) { if (/^vidrio/.test(m.name)) { m.transparent = true; m.opacity = .13; m.roughness = .03; m.metalness = 0; m.depthWrite = false; m.side = T.DoubleSide; o.castShadow = false; o.renderOrder = 6; } if (m.map) m.map.anisotropy = 8;
       if (m.name === 'espejo') { this.meshEsp = o; continue; }
       const extra = /^librea_/.test(m.name) ? s => this.pintado(s) : /^vidrio/.test(m.name) ? s => this.parabrisas(s) : null;
-      this.vestir(m, { dentro: dentro.has(o) ? 1 : 0, claves: 'bus' + (extra ? m.name.slice(0, 6) : ''), extra }); } });
+      this.vestir(m, { dentro: dentro.has(o) ? 1 : 0, claves: 'bus' + (extra || /^pintura/.test(m.name) ? m.name.slice(0, 6) : ''), extra }); } });
     if (this.meshEsp) this.meshEsp.material = new T.MeshBasicMaterial({ map: this.rtEsp.texture, toneMapped: true });
     { const q = piezas(b), t = new Set(); this.nb.techo?.traverse(o => o.isMesh && t.add(o.geometry)); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); const ad = new Set(); for (const k of ['interior', 'volante', 'aguja_velocidad', 'aguja_bronca', 'colgantes', 'flecos']) this.nb[k]?.traverse(o => o.isMesh && ad.add(o.geometry));
       // Primero lo de afuera y al final lo de adentro: en las sombras de lejos se dibuja solo la primera parte.
@@ -645,7 +659,7 @@ const g = cuerpoDeSombra(l1.length ? l1 : l0); if (g) { inst.sombra = new Sombra
     this.manchas.cerrar(noche, this.u.uMojado.value); this.clima.cuadro(h, this.cv.height); this.csm.update(); this.esc.updateMatrixWorld();
     // Las sombras de lejos se renuevan cuadro por medio, o cada tres en baja y media: cuestan mucho y casi no cambian.
     this.csm.lights.forEach((l, i) => { if (!i) return; l.shadow.autoUpdate = false; l.shadow.needsUpdate = e.salto || this.cuadros < 4 || (this.cuadros + i) % (this.q.gtao ? 2 : 3) === 0; });
-    this.sombrear();
+    this.sombrear(); if (this.entorno) { if (e.salto) this.entorno.olvidar(); if (this.q.reflejos) this.entorno.cuadro(h); else this.u.uCuboP.value.w = 0; }
     if (this.q.reflejos && this.u.uMojado.value > .5) { this.tamizar('reflejo'); this.mostrar('reflejo'); this.reflejar(); this.mostrar('imagen'); } else this.u.uReflejo.value = 0;
     this.comp.render(dt); return cam;
   }

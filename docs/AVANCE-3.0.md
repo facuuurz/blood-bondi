@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 08:03
-**Tarea en curso:** LU-03 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 08:44
+**Tarea en curso:** LU-04 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -15,13 +15,17 @@ Todavía no hay. Lo escribe quien termina su sesión.
 
 | Tarea | Estado | Commit |
 |---|---|---|
-| BA-01 Capturas y medición | cerrada | este |
-| BA-02 Bajar el costo | cerrada | este |
-| BA-03 Errores visibles | cerrada | este |
+| BA-01 Capturas y medición | cerrada | fc4ea87 |
+| BA-02 Bajar el costo | cerrada | fc4ea87 |
+| BA-03 Errores visibles | cerrada | fc4ea87 |
 | CH-01 Elegir el chofer | prueba mostrada, **espera respuesta** (A: Male_Adult_14; B: Male_Adult_08) | |
 | CH-02 a CH-07 Chofer | abiertas | |
-| LU-01 Día y atardecer | cerrada | este |
-| LU-02 Noche | cerrada | este |
+| LU-01 Día y atardecer | cerrada | f724482 |
+| LU-02 Noche | cerrada | f9493ee |
+| LU-03 Reflejos | cerrada | ver historial |
+| LU-04 Lluvia | abierta | |
+| LU-05 Cielo y aire | abierta | |
+| LU-06 Color y nitidez | abierta | |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
 | TE-01 a TE-04 Temporal | abiertas | |
@@ -174,3 +178,14 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 - Descartado: la primera versión, con el doble de luz. Quemaba las veredas y la cuadra con LED parecía de día.
 - Costo en Corrientes de noche, alta: 564 → 566 órdenes, mismos triángulos.
 - Recursos: propio.
+
+## LU-03
+
+- `web/entorno.js`: un cubo de 128 (alta) o 192 (ultra) alrededor del colectivo, una cara por cuadro y los costados el doble de seguido. Lo usan el colectivo y los autos a menos de 24 metros.
+- En baja y media, y lejos en alta: una calle inventada en el sombreador (`calleEn`). El vidrio deja de reflejar solo cielo: hasta donde llegan los edificios refleja fachadas con ventanas, prendidas de noche.
+- Barniz sobre la pintura del colectivo y los autos, con reflejo según el ángulo. Vidrios de fachada con suciedad suave.
+- Piso mojado: las luces se estiran hacia la cámara.
+- Comparación con SSRPass: **no se corrió**. Leyendo su código, vuelve a dibujar la escena para normales y metalizados, y no ve lo que queda fuera de cuadro; el reflejo plano actual cuesta 267 órdenes y refleja todo. Queda el plano.
+- Error encontrado en el camino: esconder el colectivo cambiaba la cantidad de luces y obligaba a rearmar todos los materiales en cada cuadro (4,6 → 9,9 ms). Corregido.
+- Costo en alta: abasto 407 → 503 órdenes; Corrientes con lluvia 818 → 905. Procesador: +1,3 ms de día y +0,5 de noche. En baja y media no se agregan órdenes; el procesador no se volvió a medir.
+- Se apaga con el ajuste "Reflejos". Recursos: propio.
