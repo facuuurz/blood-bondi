@@ -178,7 +178,6 @@ function ejes(I, d) { const [off, f, N] = desdeBin(I, d), e = off('edges'), c = 
 function ponerLuz(d) { const T = mot.T, x = new T.Texture(d.luz); x.flipY = false; x.minFilter = T.LinearFilter; x.generateMipmaps = false; x.needsUpdate = true; mot.u.uLuz.value = x; const [a, b] = d.meta.limites; mot.u.uLuzR.value.set(a, b, d.luz.width * 2.5, d.luz.height * 2.5); }
 
 // ── Viajes ──
-let precargo = false; const todasLasFrases = () => [...Array(34).keys()].flatMap(k => frases(k));
 /** `juega` 1 es un viaje; 0 deja al colectivo andando solo detrás del menú. */
 async function empezar(juega, ramal = viaje.ramal, op = {}) {
   if (empezar.ya) return; empezar.ya = true;
@@ -193,7 +192,7 @@ async function empezar(juega, ramal = viaje.ramal, op = {}) {
     E.init(G, semilla, juega, hora === 'noche' ? 1 : 0, Math.max(8, rec.paradas[0].s - 42)); vistas(); mot.ponerRecorrido(rec, hora, clima); mot.cartel('1010  ' + rec.paradas.at(-1).n.toUpperCase()); if (juega && listo) await mot.compilar(5000);
     ult = {}; vistos = {}; for (const k in viejoT) delete viejoT[k]; S.olvidar(); globos.forEach(g => g.hidden = true); $('aviso').style.opacity = $('evento').style.opacity = 0; clearTimeout(terminar.t); terminar.t = 0; jugando = juega === 1; enPausa = foto = false; acc = 0; soltar(); salto = true; cur.n = -1; Object.assign(mirada, { x: 0, y: 0, zoom: 1, quieta: 9 }); objs = Pr.objetivos(semilla, rec.paradas.length, modo); if (jugando) cam = leer('camara', 0) === 2 ? 1 : leer('camara', 0); entra = jugando && !A.quieto ? DURA : 0; pasa = null; mando = { s: 0, g: 0, f: 0 };
     $('hud').hidden = !jugando; $('inicio').hidden = jugando || op.prep; $('prep').hidden = jugando || !op.prep; $('colado').hidden = $('luz').hidden = true; $('fin').hidden = true; $('dfoto').hidden = true; $('cReloj').hidden = modo === 'paseo'; nCajas = 0;
-    if (jugando) { document.activeElement?.blur?.(); avisar(t('arranca'), 2600); pasoT = leer('visto') ? 9 : 0; esperaT = 2.8; if (pasoT === 9) setTimeout(() => jugando && avisar(clima === 'lluvia' ? t('c5') : t('objetivos') + ': ' + objs.map(textoObj).join(' · '), 5200), 2900); velar(true); if (!precargo) { precargo = true; setTimeout(() => S.precargar(todasLasFrases()), 7000); } } else { S.dormir(true); velar(false); pintarMenu(); }
+    if (jugando) { document.activeElement?.blur?.(); avisar(t('arranca'), 2600); pasoT = leer('visto') ? 9 : 0; esperaT = 2.8; if (pasoT === 9) setTimeout(() => jugando && avisar(clima === 'lluvia' ? t('c5') : t('objetivos') + ': ' + objs.map(textoObj).join(' · '), 5200), 2900); velar(true); } else { S.dormir(true); velar(false); pintarMenu(); }
   } finally { empezar.ya = false; }
 }
 const textoObj = o => t(o.id === 'choques' && o.n === 0 ? 'o_choques0' : 'o_' + o.id, { n: o.n, p: queja(2) });
