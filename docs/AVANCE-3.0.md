@@ -2,8 +2,8 @@
 
 **Trabajando:** claude
 **Desde:** 2027-01-02 03:01 (hora de Buenos Aires)
-**Último avance:** 2027-01-02 09:21
-**Tarea en curso:** LU-05 (CH-01 espera la elección del usuario)
+**Último avance:** 2027-01-02 09:37
+**Tarea en curso:** LU-06 (CH-01 espera la elección del usuario)
 
 Si figura un agente y su último avance tiene menos de tres horas, no modifiques nada.
 
@@ -24,7 +24,7 @@ Todavía no hay. Lo escribe quien termina su sesión.
 | LU-02 Noche | cerrada | f9493ee |
 | LU-03 Reflejos | cerrada | ver historial |
 | LU-04 Lluvia | cerrada | ver historial |
-| LU-05 Cielo y aire | abierta | |
+| LU-05 Cielo y aire | cerrada | ver historial |
 | LU-06 Color y nitidez | abierta | |
 | CI-01 a CI-07 Ciudad | abiertas | |
 | CO-01 a CO-05 Colectivo, tránsito y gente | abiertas | |
@@ -201,3 +201,12 @@ Recursos usados: todo propio. Herramientas nuevas: `pruebas/desglose.py` (gasto 
 - **Corrección a LU-01:** el rebote del sol usaba un canal con la altura promedio de la zona y no el contorno de los edificios, así que casi no actuaba en calles edificadas. Ahora hay un mapa de techos de verdad, armado con las mismas mallas (`techos` en `web/motor.js`).
 - Costo con lluvia, baja: 390 → 392 órdenes, 4,6 → 4,1 ms. Alta: 918 → 922 órdenes, 9,3 → 9,9 ms.
 - Pendiente para JU-06: el sonido del charco. Recursos: propio.
+
+## LU-05
+
+- Las nubes se mueven: dos copias del mismo cielo avanzan y se relevan, sin corte visible.
+- Sombra de nubes sobre la ciudad, solo con sol: una mancha grande que cruza la calle con el viento. En las cuatro calidades.
+- Bruma más densa abajo y más liviana arriba: da escala a las avenidas.
+- Haces de luz cuando el sol asoma entre edificios (`web/haces.js`), a un cuarto de tamaño, en alta y ultra. De día casi no se notan; al atardecer sí. Los faros con niebla ya tenían su haz.
+- En ultra las nubes llevan relieve según el sol. **No es volumen de verdad**: marchar nubes en tres dimensiones era lo más caro de la parte y no lo probé.
+- Costo en alta: tres órdenes de dibujo más, solo cuando el sol está adelante. Recursos: propio; el cielo es el mismo de Poly Haven que ya estaba.
